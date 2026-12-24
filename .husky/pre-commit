@@ -1,0 +1,7 @@
+#!/bin/sh
+# Same checks as CI (scripts/ci.sh without the clean install): typecheck, lint, tests with coverage, leak check.
+set -e
+npm run typecheck
+npm run lint
+npm run test:coverage
+./scripts/leak-check.sh

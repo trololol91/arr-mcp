@@ -1,4 +1,5 @@
-const BASE = 'https://api.themoviedb.org/3';
+// TMDB_URL is only for the end-to-end tests, which use a stand-in.
+const baseUrl = (): string => process.env.TMDB_URL ?? 'https://api.themoviedb.org/3';
 
 const apiKey = (): string => {
     const key = process.env.TMDB_API_KEY;
@@ -10,7 +11,7 @@ export const tmdbGet = async (
     path: string,
     params: Record<string, string> = {}
 ): Promise<unknown> => {
-    const url = new URL(`${BASE}${path}`);
+    const url = new URL(`${baseUrl()}${path}`);
     url.searchParams.set('api_key', apiKey());
     for (const [k, v] of Object.entries(params)) {
         url.searchParams.set(k, v);
