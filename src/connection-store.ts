@@ -21,7 +21,7 @@ const CHECK_EVERY = 10 * SECOND;
 const LAST_USED_EVERY = HOUR;
 const KEEP_CLIENT = 90 * DAY;
 const MAX_ENDED_CLIENTS = 100;
-/** So that an app that keeps refreshing can't fill the disk. */
+/** A connection ends beyond this, so it can't fill the disk. Normal use needs about 90. */
 const MAX_PAIRS = 1000;
 const FILE = 'connections.json';
 
@@ -414,6 +414,16 @@ export const openConnectionStore = <R extends Registration>(
             // Used, but this server can't repeat it after a restart. The app has the pair already.
             if (successor?.firstUsedAt !== undefined) return undefined;
 
+            // Forgetting old pairs instead would let a thief hide the token that was stolen.
+            const kept = connection.pairs.slice(0, index + 1)
+                .filter((p) => p.refreshExpiresAt > now);
+            if (kept.length >= MAX_PAIRS) {
+                log(`[arr-mcp] Connection ${connection.id} was refreshed too often `
+                    + `(${MAX_PAIRS} pairs of tokens): the app is disconnected.`);
+                end([connection.id]);
+                return undefined;
+            }
+
             const {pair, tokens} = newPair(hash);
             update((next) => {
                 const copy = inCopy(next, connection.id);
@@ -421,7 +431,7 @@ export const openConnectionStore = <R extends Registration>(
                 // A successor that nobody used is replaced, so there is only ever one chain.
                 const used = copy.pairs[index];
                 if (used) used.firstUsedAt ??= now;
-                copy.pairs = [...copy.pairs.slice(0, index + 1), pair].slice(-MAX_PAIRS);
+                copy.pairs = [...copy.pairs.slice(0, index + 1), pair];
             });
             repeatable.set(old, tokens);
             return tokens;

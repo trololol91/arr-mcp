@@ -185,21 +185,24 @@ describe('refresh', () => {
         expect(store.list()).toEqual([]);
     });
 
-    it('keeps at most 1000 pairs, and drops the oldest', () => {
+    it('disconnects an app that would get more than 1000 pairs', () => {
         const first = store.connect(app('one'), callback);
+        const other = store.connect(app('two'), callback);
         const second = must(store.refresh('one', first.refresh));
         const saved = JSON.parse(readFileSync(file, 'utf-8')) as {connections: {pairs: object[]}[]};
         const pairs = saved.connections[0]?.pairs ?? [];
         const [oldest, newest] = pairs;
-        const filler = Array.from({length: 998}, (_, i) => ({...oldest, access: `a${i}`, refresh: `r${i}`}));
+        const filler = Array.from({length: 997}, (_, i) => ({...oldest, access: `a${i}`, refresh: `r${i}`}));
         pairs.splice(0, 2, {...oldest}, ...filler, {...newest});
         writeFileSync(file, JSON.stringify(saved));
         restart();
-        const third = must(store.refresh('one', second.refresh));
-        const after = JSON.parse(readFileSync(file, 'utf-8')) as typeof saved;
-        expect(after.connections[0]?.pairs).toHaveLength(1000);
-        expect(store.refresh('one', first.refresh)).toBeUndefined();   // forgotten, so only refused
-        expect(store.verify(third.access)).toBeDefined();
+        const last = must(store.refresh('one', second.refresh));   // number 1000
+        expect(store.verify(last.access)).toBeDefined();
+        expect(store.refresh('one', last.refresh)).toBeUndefined();
+        expect(store.verify(last.access)).toBeUndefined();
+        expect(store.verify(other.access)).toBeDefined();
+        expect(store.client('one')).toEqual(app('one'));   // can sign in again
+        expect(logged()).toContain('refreshed too often');
     });
 
     it('counts a refresh as the first use of a pair', () => {
