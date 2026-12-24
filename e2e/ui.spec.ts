@@ -1,0 +1,72 @@
+import type {Client} from '@modelcontextprotocol/sdk/client/index.js';
+import {expect, test} from '@playwright/test';
+
+import {connect, openUi, received} from './helpers.ts';
+
+let client: Client;
+test.beforeEach(async ({page}) => {
+    client = await connect();
+    page.on('pageerror', (error) => { throw error; });
+});
+
+for (const [app, args] of [['sonarr', {episodeId: 1}], ['radarr', {movieId: 1}]] as const) {
+    test(`${app} releases: grab one, and see when it fails`, async ({page}) => {
+        const ui = await openUi(page, client, `${app}_interactive_search_ui`, args);
+        await expect(ui.getByText('3 releases')).toBeVisible();
+        const row = (text: string) => ui.getByRole('row').filter({hasText: text});
+        await expect(row('Release good')).toContainText('2.00 GB');
+        await expect(row('Release hidden')).toHaveCount(0);
+        await expect(row('<img src=x')).toContainText('NZB');   // a title is text, never markup
+
+        await row('Release good').getByRole('button', {name: 'Grab'}).click();
+        await expect(row('Release good')).toContainText('Grabbed');
+        expect(await received()).toContain(`POST /${app}/api/v3/release {"guid":"good","indexerId":1}`);
+
+        await row('Release refused').getByRole('button', {name: 'Grab'}).click();
+        await expect(row('Release refused')).toContainText('Release is gone');
+        await expect(row('Release refused')).not.toContainText('Grabbed');
+    });
+}
+
+test('TMDB: look closer, request, filter and page', async ({page}) => {
+    const ui = await openUi(page, client, 'tmdb_popular_movies_ui');
+    const card = (title: string) => ui.locator('.card').filter({hasText: title});
+    await expect(ui.locator('.card')).toHaveCount(3);
+    await expect(card('Movie 11')).toContainText('Available');
+    await expect(card('Movie 11').getByRole('button', {name: 'Request'})).toHaveCount(0);
+
+    await card('Movie 10').getByRole('button', {name: '···'}).click();
+    await expect(card('Movie 10').locator('.overview')).toHaveText('The "whole" story');
+    await card('Movie 10').getByRole('button', {name: 'Ratings'}).click();
+    await expect(card('Movie 10')).toContainText('91%');
+    await card('Movie 10').getByRole('button', {name: 'Request'}).click();
+    await expect(card('Movie 10')).toContainText('Requested');
+    await card('<b>Bold</b>').getByRole('button', {name: 'Request'}).click();
+    await expect(card('<b>Bold</b>')).toContainText('Quota used up');
+    await expect(card('<b>Bold</b>')).not.toContainText('Requested');
+
+    await ui.getByRole('button', {name: 'Load more'}).click();
+    await expect(ui.locator('.card')).toHaveCount(4);
+    await ui.locator('#f-genres-include').fill('Action');
+    await ui.getByRole('button', {name: 'Apply'}).click();
+    await expect(ui.locator('.card .title')).toHaveText(['Filtered']);
+});
+
+test('AniList: look closer, request, page and sort', async ({page}) => {
+    const ui = await openUi(page, client, 'anilist_trending_ui');
+    const titles = ui.locator('.card .title');
+    const card = ui.locator('.card').filter({hasText: 'Anime 7'});
+    await expect(titles).toHaveText(['Anime 7', 'Anime 3']);
+    await card.getByRole('button', {name: '···'}).click();
+    await expect(card.locator('.overview')).toHaveText('The "whole"story');
+    await card.getByRole('button', {name: 'Request'}).click();
+    await expect(card).toContainText('Requested');
+    expect(await received()).toContain(
+        'POST /seerr/api/v1/request {"mediaType":"tv","mediaId":70,"tvdbId":700,"seasons":"all"}'
+    );
+
+    await ui.getByRole('button', {name: 'Load more'}).click();
+    await expect(titles).toHaveText(['Anime 7', 'Anime 5', 'Anime 3']);
+    await ui.getByRole('button', {name: 'Score ↑'}).click();
+    await expect(titles).toHaveText(['Anime 3', 'Anime 7']);
+});

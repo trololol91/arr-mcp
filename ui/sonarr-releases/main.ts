@@ -1,5 +1,7 @@
 import {App, PostMessageTransport} from '@modelcontextprotocol/ext-apps';
 
+import {callTool} from '../call-tool.js';
+
 interface Release {
     t: string;
     q: string;
@@ -87,10 +89,7 @@ const handleGrab = async (release: Release, btn: HTMLButtonElement): Promise<voi
     btn.textContent = '…';
     try {
         await connectionReady;
-        await app.callServerTool({
-            name: 'sonarr_grab_release',
-            arguments: {guid: release.g, indexerId: release.iid}
-        });
+        await callTool(app, 'sonarr_grab_release', {guid: release.g, indexerId: release.iid});
         td.innerHTML = '<span class="grab-ok">✓ Grabbed</span>';
     } catch (err: unknown) {
         const msg = err instanceof Error ? err.message : String(err);
