@@ -83,9 +83,13 @@ there are no app secrets to store. PKCE and the changing refresh tokens protect 
 - **Registrations** are saved only once a sign-in is finished, so strangers can't fill the file or push out a connected app.
 - **Problems at the start:** if the file is damaged or the folder isn't writable, the server stops with a clear message.
 - **Problems while running,** such as a full disk. The server doesn't exit.
-  - If a change can't be saved, that request gets an error, no token is given out, and the change isn't kept in memory.
-  - Disconnecting is the exception, also for `/revoke` and a stolen refresh token: the app is blocked at once, the answer
-    says that it wasn't saved, and the next write that works saves it. Only a restart before that brings the app back.
+  - If a change can't be saved, that request fails, no token is given out, and the change isn't kept in memory. `/mcp`,
+    `/token` and `/revoke` then answer with a temporary server error (5xx), never `401` or `invalid_grant`: an app could throw
+    away valid tokens because of those.
+  - Ending a connection is the exception (the command, `/revoke`, a stolen refresh token): the app is blocked at once. The
+    server tries to save it again every 10 seconds until it works, and logs both the failure and the later save. The command
+    says that it isn't saved yet. Only a restart before that brings the app back.
+  - A stolen refresh token always gets a plain `invalid_grant`. That the save failed is only in the log.
   - If only the "last used" date can't be saved, that is logged and the request goes on.
   - If the file is missing or unreadable, the server answers `503` until it can be read again, and doesn't make a new one.
 - **Backups:** restoring an old copy of the file can bring back an app that was disconnected since. Stop the
@@ -149,8 +153,10 @@ docker compose exec arr-mcp node dist/connections.js disconnect --all
   - another app's refresh token, disconnecting one of two apps, a replaced `MCP_AUTH_TOKEN`
   - signing in again with the same `client_id`, both while connected and after a disconnect
   - a damaged file and a folder that isn't writable at the start: the server stops
-  - a failed write at a sign-in, a refresh and a first use: an error, no token, and nothing changed
-  - a failed write at a disconnect: the app is blocked, the command reports it, and the next write saves it
+  - a failed write at a sign-in, a refresh and a first use: a 5xx answer, no token, and nothing changed
+  - a failed write at a disconnect and at `/revoke`: the app is blocked, the command reports it, `/revoke` answers 5xx, and it
+    is saved within 10 seconds of the disk working again, without any other write
+  - a failed write at a stolen refresh token: `invalid_grant`, and the connection is blocked
   - a file that goes missing while running: `503`, and normal answers once it is back
   - the socket: only the server's user can open its folder, it isn't in `DATA_DIR`, and a leftover one is removed
   - the new pair is used, the server restarts straight away, and the old refresh token comes back after 60 seconds: the
