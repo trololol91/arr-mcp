@@ -34,9 +34,16 @@ services:
       # Optional — defaults to 3000
       # MCP_PORT: 3000
 
+    volumes:
+      # Keeps apps signed in when the container is replaced. Give each server its own volume.
+      - arr-mcp-data:/data
+
     networks:
       - arr
 
 networks:
   arr:
     external: true   # attach to the same network as your arr stack
+
+volumes:
+  arr-mcp-data:

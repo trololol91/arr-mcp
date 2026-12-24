@@ -2,7 +2,8 @@
 
 For issue #6. This page describes the plan. When it is done, `ARCHITECTURE.md` describes the result.
 
-**Done so far:** number 2 of the [pull requests](#pull-requests), `/mcp` without sessions. The rest isn't in use yet.
+**Done so far:** numbers 1 to 4 of the [pull requests](#pull-requests). The command to list and disconnect apps,
+and `/revoke`, are still to come.
 
 ## Summary
 
@@ -11,15 +12,17 @@ For issue #6. This page describes the plan. When it is done, `ARCHITECTURE.md` d
 - **Sessions:** `/mcp` stops using them. Each request is answered on its own, so answers can't get mixed up.
 - **Disconnecting:** a command in the container lists the connected apps and disconnects one.
 
-## How it works today
+## How it worked before
 
-1. The app registers at `/register`. Anyone can do this, and it proves nothing.
-2. `/authorize` shows the login page, where the user enters `MCP_AUTH_TOKEN`.
-3. The app exchanges a one-time code (with PKCE) for a token, which is `MCP_AUTH_TOKEN` itself. It never expires, and
-   refresh requests are refused.
-4. Before number 2, the session ID was derived from the token, so all apps shared one session. Two requests with the same
-   number at the same moment could receive each other's answers.
-5. Registrations, logins and codes are only in memory. Apps survive a restart only because the token never changes.
+In version 0.1.1 and earlier:
+
+1. The app registered at `/register`. Anyone can do this, and it proves nothing.
+2. `/authorize` showed the login page, where the user entered `MCP_AUTH_TOKEN`.
+3. The app exchanged a one-time code (with PKCE) for a token, which was `MCP_AUTH_TOKEN` itself. It never expired, and
+   refresh requests were refused.
+4. The session ID was derived from the token, so all apps shared one session. Two requests with the same number at the
+   same moment could receive each other's answers.
+5. Registrations, logins and codes were only in memory. Apps survived a restart only because the token never changed.
 
 ## Tokens
 

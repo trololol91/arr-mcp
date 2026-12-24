@@ -32,8 +32,9 @@ docs/ARCHITECTURE.md (layout, sign-in, notes per service) first.
 - This repo is public: no real hostnames, IP addresses, account names or paths, and nothing about anyone's own setup.
   `scripts/leak-check.sh` refuses private addresses and tailnet names.
 - Stage exact paths (no `git add -A` or `.`), never `--no-verify`.
-- `src/oauth-provider.ts` and `src/http-transport.ts` guard the whole server. Never answer with the access token except
-  for a login that was finished with it. Changes there are high risk.
+- `src/oauth-provider.ts`, `src/http-transport.ts` and `src/connection-store.ts` guard the whole server. No answer ever
+  contains `MCP_AUTH_TOKEN`, and an app's tokens go only to that app, after its own sign-in or refresh. Changes there are
+  high risk.
 - Tools that delete or remove something say so in their description.
 
 ## Agent accounts

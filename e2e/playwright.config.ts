@@ -7,6 +7,10 @@ const ci = (process.env.CI ?? '') !== '';
 export default defineConfig({
     testDir: '.',
     outputDir: '../test-results',
+    projects: [
+        {name: 'suite', testIgnore: 'replaced.spec.ts'},
+        {name: 'replaced', testMatch: 'replaced.spec.ts'}
+    ],
     globalSetup: './setup.ts',
     fullyParallel: true,
     forbidOnly: ci,

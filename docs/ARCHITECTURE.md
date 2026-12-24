@@ -1,7 +1,7 @@
 # Architecture
 
 One Node process: an Express server that speaks MCP over HTTP at `/mcp`, signs clients in with OAuth, and passes tool calls
-on to the services' own APIs. It stores nothing on disk.
+on to the services' own APIs. On disk it keeps only which apps are connected, in one file.
 
 ## Project layout
 
@@ -10,8 +10,8 @@ src/
   index.ts              Entry point — validates env, starts HTTP server
   server.ts             MCP server (McpServer), tool registry, UI tool registration
   http-transport.ts     Express server, OAuth 2.1 (mcpAuthRouter), /mcp
-  oauth-provider.ts     OAuthServerProvider — in-memory clients, logins and codes, login page
-  connection-store.ts   Connected apps and hashes of their tokens in one file (not used yet, see app-tokens-design.md)
+  oauth-provider.ts     OAuthServerProvider — login page, logins and codes in memory, the apps' tokens
+  connection-store.ts   Connected apps and hashes of their tokens in one file, refresh rules
   *.spec.ts             Unit tests, next to each module
   testing/              Test helpers: fake fetch, environment, tool runner
   services/
@@ -49,6 +49,7 @@ e2e/
   helpers.ts            MCP client, and the chat app's side of a UI page
   server.spec.ts        Sign-in in a browser, refused clients, one call per service
   ui.spec.ts            Each page in a browser
+  replaced.spec.ts      A signed-in app after the container was replaced, on the same volume
 scripts/
   build-ui.ts           Bundles all 4 UI apps to single-file HTML (Vite)
   ci.sh                 The `checks` job: types, lint, unit tests, build, leak check
@@ -86,11 +87,32 @@ Claude.ai authenticates via OAuth 2.1 authorization code + PKCE:
 2. Browser redirects to `GET /authorize` — login form appears
 3. User enters `MCP_AUTH_TOKEN` and submits to `POST /oauth/submit`; the page only holds a random login id, what it stands
    for (client, redirect address, PKCE challenge) stays on the server for 10 minutes
-4. Server redirects back with a one-time code (5 minutes) → Claude.ai exchanges it for the token
-5. Token is `MCP_AUTH_TOKEN` — used as Bearer on all `/mcp` calls
+4. Server redirects back with a one-time code (5 minutes) → Claude.ai exchanges it for its own tokens
+5. The access token is used as Bearer on all `/mcp` calls and ends after 24 hours. The refresh token gets a new pair at
+   `POST /token` and ends after 90 days
 
-Anyone can register a client: registration only names an app, it proves nothing. So no answer may contain the token unless
-that login was finished with it. No refresh tokens exist, and every refresh request is refused.
+`MCP_AUTH_TOKEN` is only for step 3: `/mcp` refuses it, and no answer contains it.
+
+Anyone can register a client: registration only names an app, it proves nothing. So an app's
+tokens go only to that app, after its own sign-in or refresh. Every app is a public client without a secret, whatever it asks
+for. A registration is kept in memory until its sign-in is finished, and in the file after that.
+
+`/mcp` answers a missing, unknown or expired token with 401 and a `WWW-Authenticate` header that points to the sign-in
+details, so the app knows that it must refresh or sign in.
+
+### Connected apps
+
+`connection-store.ts` keeps them in `connections.json` in `DATA_DIR`: the registration, dates, and HMAC hashes of the tokens
+with `MCP_AUTH_TOKEN` as the key, so replacing that signs every app out. [The design](app-tokens-design.md) explains the
+rules. In short:
+
+- Each refresh gives a new pair. The old refresh token works until 60 seconds after the first use of the new pair; after that
+  it counts as stolen, and the app is disconnected.
+- Tokens are sent only after they are saved. When that fails, the answer is 500, never 401 or `invalid_grant`: an app could
+  throw away valid tokens because of those.
+- The server that started last owns the file. Another one on the same file answers everything with 503, also `/health`, and
+  so does a server whose file is missing or unreadable. The server opens the file only after it has its port, so a second
+  start on the same port changes nothing.
 
 There are no sessions. Every request to `/mcp` gets its own MCP server object and transport, which are thrown away after the
 answer. So an answer can only go to the request that asked for it, however many apps work at the same moment, and a restart

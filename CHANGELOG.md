@@ -6,8 +6,21 @@ renames that heading to the version and starts a new one. Put what someone must 
 
 ## Unreleased
 
+### Upgrade notes
+
+Every app has to sign in once more. In this order:
+
+1. Add a volume for `/data`, as in `docker-compose.example.yml`. Without it, apps have to sign in again each time the
+   container is replaced. A folder mounted from the host must belong to user 1001.
+2. Replace `MCP_AUTH_TOKEN` (`openssl rand -hex 32`): the apps connected so far still hold the old one.
+3. Update, and sign in again with each app. If an app doesn't ask for it, remove the connector and add it again.
+
+Scripts that send `MCP_AUTH_TOKEN` to `/mcp` stop working: it is only for signing in now.
+
 ### Changes
 
+- Each app gets its own token, which ends after 24 hours and is refreshed by the app. `MCP_AUTH_TOKEN` is never given out.
+- Connected apps are kept in a file in `DATA_DIR`, so they stay signed in after a restart.
 - Apps that work at the same moment get only their own answers. They used to share one session.
 
 ## 0.1.1

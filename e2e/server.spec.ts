@@ -1,12 +1,15 @@
+import {writeFileSync} from 'node:fs';
+
 import {auth} from '@modelcontextprotocol/sdk/client/auth.js';
 import type {OAuthClientProvider} from '@modelcontextprotocol/sdk/client/auth.js';
 import {expect, test} from '@playwright/test';
 
-import {ADDRESS, caller, connect, FAKES, received, TOKEN} from './helpers.ts';
+import {ADDRESS, caller, connect, FAKES, received, signIn, TOKEN} from './helpers.ts';
 
 test('signs in through the browser like a chat app does', async ({page}) => {
     // Only what the SDK's client needs, kept in memory.
-    interface Saved {client?: object; tokens?: {access_token: string}; verifier?: string; url?: URL}
+    interface Tokens {access_token: string; refresh_token: string}
+    interface Saved {client?: object; tokens?: Tokens; verifier?: string; url?: URL}
     const saved: Saved = {};
     const provider = {
         redirectUrl: `${FAKES}/callback`,
@@ -15,7 +18,7 @@ test('signs in through the browser like a chat app does', async ({page}) => {
         clientInformation: () => saved.client,
         saveClientInformation: (client: object) => { saved.client = client; },
         tokens: () => saved.tokens,
-        saveTokens: (tokens: {access_token: string}) => { saved.tokens = tokens; },
+        saveTokens: (tokens: Tokens) => { saved.tokens = tokens; },
         redirectToAuthorization: (url: URL) => { saved.url = url; },
         saveCodeVerifier: (verifier: string) => { saved.verifier = verifier; },
         codeVerifier: () => saved.verifier
@@ -37,12 +40,22 @@ test('signs in through the browser like a chat app does', async ({page}) => {
 
     const authorizationCode = query.get('code') ?? '';
     expect(await auth(provider, {serverUrl: `${ADDRESS}/mcp`, authorizationCode})).toBe('AUTHORIZED');
-    expect(saved.tokens?.access_token === TOKEN).toBe(true);
+    const first = saved.tokens;
+    if (!first) throw new Error('no tokens');
+    expect(Object.values(first).includes(TOKEN)).toBe(false);
+
+    // It has a refresh token now, so it needs no browser any more.
+    expect(await auth(provider, {serverUrl: `${ADDRESS}/mcp`})).toBe('AUTHORIZED');
+    expect(saved.tokens?.access_token === first.access_token).toBe(false);
+    for (const {access_token: access, refresh_token: refresh} of [first, saved.tokens ?? first]) {
+        const client = await connect({client: '', access, refresh});
+        expect((await client.listTools()).tools.length).toBeGreaterThan(0);
+    }
 });
 
-test('refuses a client without the token', async () => {
+test('refuses a client without a token of its own', async () => {
     const list = {jsonrpc: '2.0', id: 1, method: 'tools/list'};
-    for (const headers of [{}, {Authorization: 'Bearer wrong'}] as Record<string, string>[]) {
+    for (const headers of [{}, {Authorization: 'Bearer wrong'}, {Authorization: `Bearer ${TOKEN}`}] as Record<string, string>[]) {
         const init = {...list, method: 'initialize', params: {
             protocolVersion: '2025-06-18', capabilities: {}, clientInfo: {name: 'x', version: '0'}
         }};
@@ -97,4 +110,10 @@ test('two apps working at the same time get only their own answers', async () =>
         expect(answers.map((a) => /made up by \w+/.exec(a.content[0]?.text ?? '')?.[0]))
             .toEqual(['made up by sonarr', 'made up by radarr']);
     }
+});
+
+test('connects an app that replaced.spec.ts uses in the next container', async () => {
+    const app = await signIn();
+    await connect(app);
+    writeFileSync('/state/app.json', JSON.stringify(app));
 });
