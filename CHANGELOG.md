@@ -6,6 +6,10 @@ renames that heading to the version and starts a new one. Put what someone must 
 
 ## Unreleased
 
+## 0.1.0
+
+First release with a version and a published image.
+
 ### Upgrade notes
 
 - **Replace `MCP_AUTH_TOKEN`** if your server could be reached from the internet, then connect your app again. Sign-in
