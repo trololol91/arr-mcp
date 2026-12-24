@@ -2,7 +2,7 @@ import {Client} from '@modelcontextprotocol/sdk/client/index.js';
 import {InMemoryTransport} from '@modelcontextprotocol/sdk/inMemory.js';
 import {beforeEach, describe, expect, it, vi} from 'vitest';
 
-import {ALL_TOOLS, createMcpServer, TOOL_COUNT, validateAuthToken} from './server.js';
+import {ALL_TOOLS, createMcpServer, TOOL_COUNT} from './server.js';
 import {fakeFetch} from './testing/fetch.js';
 
 // The UI pages are build output; the end-to-end tests cover the real ones.
@@ -83,11 +83,4 @@ describe('UI tools', () => {
             expect((contents[0] as {text: string}).text).toBe(`page ${name}`);
         }
     });
-});
-
-it('checks the bearer token', () => {
-    expect(validateAuthToken('Bearer made-up-token')).toBe(true);
-    expect([undefined, 'made-up-token', 'Bearer other'].map(validateAuthToken)).toEqual([false, false, false]);
-    vi.stubEnv('MCP_AUTH_TOKEN', '');
-    expect(() => validateAuthToken('Bearer ')).toThrow('MCP_AUTH_TOKEN is not set');
 });

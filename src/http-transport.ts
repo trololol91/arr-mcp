@@ -1,16 +1,20 @@
 import {createHash} from 'node:crypto';
 
 import express from 'express';
-import type {Express} from 'express';
+import type {ErrorRequestHandler, Express} from 'express';
+import {rateLimit} from 'express-rate-limit';
 import {mcpAuthRouter} from '@modelcontextprotocol/sdk/server/auth/router.js';
 import {StreamableHTTPServerTransport} from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import {isInitializeRequest} from '@modelcontextprotocol/sdk/types.js';
 import type {McpServer} from '@modelcontextprotocol/sdk/server/mcp.js';
 
-import {createMcpServer, validateAuthToken, TOOL_COUNT} from './server.js';
+import {createMcpServer, TOOL_COUNT} from './server.js';
 import {createOAuthProvider, finishLogin, isAccessToken} from './oauth-provider.js';
 
 const SESSION_TTL_MS = 30 * 60 * 1000;
+const MAX_BODY = '1mb';
+const LOGIN_WINDOW_MS = 15 * 60 * 1000;
+const MAX_FAILED_LOGINS = 10;
 
 interface SessionEntry {
     server: McpServer;
@@ -25,6 +29,17 @@ const extractBearerToken = (authHeader: string | undefined): string | null => {
     return token || null;
 };
 
+/** Answers a request that could not be read, such as one that is too large, without internals. */
+const refuse: ErrorRequestHandler = (err: {status?: number}, _req, res, next): void => {
+    if (res.headersSent) {
+        next(err);
+        return;
+    }
+    const status = err.status ?? 500;
+    if (status >= 500) console.error('[arr-mcp] Request failed:', err);
+    res.status(status).json({error: status === 413 ? 'Request too large' : 'Request failed'});
+};
+
 export const createApp = (issuerUrl: URL): Express => {
     const oauthProvider = createOAuthProvider();
     const sessions = new Map<string, SessionEntry>();
@@ -36,7 +51,17 @@ export const createApp = (issuerUrl: URL): Express => {
 
     app.use(mcpAuthRouter({provider: oauthProvider, issuerUrl}));
 
-    app.post('/oauth/submit', express.urlencoded({extended: false}), (req, res) => {
+    // Only failed logins count, per client address.
+    const loginLimit = rateLimit({
+        windowMs: LOGIN_WINDOW_MS,
+        limit: MAX_FAILED_LOGINS,
+        skipSuccessfulRequests: true,
+        standardHeaders: true,
+        legacyHeaders: false,
+        message: 'Too many failed logins. Try again in 15 minutes.'
+    });
+
+    app.post('/oauth/submit', loginLimit, express.urlencoded({extended: false}), (req, res) => {
         const {token, login} = (req.body ?? {}) as Record<string, unknown>;
 
         if (typeof token !== 'string' || !isAccessToken(token)) {
@@ -60,22 +85,22 @@ export const createApp = (issuerUrl: URL): Express => {
         res.json({status: 'ok', tools: TOOL_COUNT});
     });
 
-    app.all('/mcp', async (req, res) => {
+    app.all('/mcp', (req, res, next) => {
         const sessionId = req.method === 'POST' ? req.headers['mcp-session-id'] as string | undefined : undefined;
         console.error(`[arr-mcp] ${req.method} /mcp session=${sessionId ?? 'none'} auth=${req.headers.authorization ? 'yes' : 'NO'}`);
 
         const token = extractBearerToken(req.headers.authorization);
-        if (!token) {
+        if (!token || !isAccessToken(token)) {
             res.status(401).json({error: 'Unauthorized'});
             return;
         }
+        res.locals.token = token;
+        next();
+    }, express.raw({type: () => true, limit: MAX_BODY}), async (req, res) => {
+        const token = res.locals.token as string;
 
         if (req.method === 'POST') {
-            const chunks: Buffer[] = [];
-            for await (const chunk of req) {
-                chunks.push(chunk as Buffer);
-            }
-            const bodyText = Buffer.concat(chunks).toString('utf-8');
+            const bodyText = Buffer.isBuffer(req.body) ? req.body.toString('utf-8') : '';
             let parsedBody: unknown;
             try {
                 parsedBody = bodyText ? JSON.parse(bodyText) : undefined;
@@ -99,10 +124,6 @@ export const createApp = (issuerUrl: URL): Express => {
             }
 
             if (isInitializeRequest(parsedBody)) {
-                if (!validateAuthToken(req.headers.authorization)) {
-                    res.status(401).json({error: 'Unauthorized'});
-                    return;
-                }
                 const tokenHash = createHash('sha256').update(token).digest('hex');
                 // Deterministic session ID: same token → same ID after every restart.
                 // Claude.ai gets the same session ID back after re-initializing, so it
@@ -156,6 +177,8 @@ export const createApp = (issuerUrl: URL): Express => {
 
         res.status(405).json({error: 'Method Not Allowed'});
     });
+
+    app.use(refuse);
 
     setInterval((): void => {
         const cutoff = Date.now() - SESSION_TTL_MS;

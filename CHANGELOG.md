@@ -6,6 +6,11 @@ renames that heading to the version and starts a new one. Put what someone must 
 
 ## Unreleased
 
+### Changes
+
+- Requests to `/mcp` can be 1 MB at most, and the login form accepts ten failed attempts per client address in 15 minutes.
+- A wrong token always gets the answer 401.
+
 ## 0.1.0
 
 First release with a version and a published image.

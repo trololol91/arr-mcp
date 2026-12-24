@@ -89,6 +89,23 @@ describe('login', () => {
         expect((await form('/oauth/submit', {login, token: 'made-up-token'})).status).toBe(400);
     });
 
+    it('stops after ten failed logins per address, and does not count finished ones', async () => {
+        const client = await register();
+        const submit = async (token: string, address: string): Promise<number> => {
+            const res = await fetch(`${base}/oauth/submit`, {
+                method: 'POST',
+                body: new URLSearchParams({login: await loginId(client), token}),
+                headers: {'X-Forwarded-For': address},
+                redirect: 'manual'
+            });
+            return res.status;
+        };
+        for (let i = 0; i < 11; i++) expect(await submit('made-up-token', '192.0.2.1')).toBe(302);
+        for (let i = 0; i < 10; i++) expect(await submit('wrong', '192.0.2.1')).toBe(401);
+        expect(await submit('made-up-token', '192.0.2.1')).toBe(429);
+        expect(await submit('made-up-token', '192.0.2.2')).toBe(302);
+    });
+
     it('refuses a login and a code that are too old', async () => {
         const client = await register();
         const old = await loginId(client);
@@ -151,10 +168,21 @@ describe('/mcp', () => {
         const session = await start();
         expect((await mcp(init, {token: ''})).status).toBe(401);
         expect((await mcp(init, {token: 'wrong'})).status).toBe(401);
-        expect((await mcp(list, {token: 'wrong', session})).status).toBe(400);
-        expect((await mcp('', {token: 'wrong', session, method: 'GET'})).status).toBe(400);
-        expect((await mcp('', {token: 'wrong', session, method: 'DELETE'})).status).toBe(400);
+        expect((await mcp(list, {token: 'wrong', session})).status).toBe(401);
+        expect((await mcp('', {token: 'wrong', session, method: 'GET'})).status).toBe(401);
+        expect((await mcp('', {token: 'wrong', session, method: 'DELETE'})).status).toBe(401);
         expect((await mcp(list, {session})).status).toBe(200);
+    });
+
+    it('refuses a request that is too large', async () => {
+        const session = await start();
+        const large = {...list, params: {text: 'x'.repeat(1024 * 1024)}};
+        const res = await mcp(large, {session});
+        expect(res.status).toBe(413);
+        expect(await res.json()).toEqual({error: 'Request too large'});
+        expect((await mcp(large, {token: 'wrong'})).status).toBe(401);
+        const almost = {...list, params: {text: 'x'.repeat(1000 * 1000)}};
+        expect((await mcp(almost, {session})).status).toBe(200);
     });
 
     it('explains requests it cannot use', async () => {
