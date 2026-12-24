@@ -6,6 +6,8 @@ renames that heading to the version and starts a new one. Put what someone must 
 
 ## Unreleased
 
+## 0.1.1
+
 ### Changes
 
 - Requests to `/mcp` can be 1 MB at most, and the login form accepts ten failed attempts per client address in 15 minutes.
