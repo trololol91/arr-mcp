@@ -50,12 +50,12 @@ const tmdb = (path: string, query: URLSearchParams): Answer => {
     return ok({page, total_pages: 2, results});
 };
 
-const arr = (method: string, path: string, body: string): Answer => {
+const arr = (service: string, method: string, path: string, body: string): Answer => {
     if (path === '/api/v3/release' && method === 'GET') return ok(releases);
     if (path === '/api/v3/release') {
         return body.includes('refused') ? {status: 409, body: 'Release is gone'} : ok({});
     }
-    if (path === '/api/v3/health') return ok([{type: 'warning', message: 'made up'}]);
+    if (path === '/api/v3/health') return ok([{type: 'warning', message: `made up by ${service}`}]);
     if (path === '/api/v3/command') return ok({id: 1});
     return undefined;
 };
@@ -84,7 +84,7 @@ const answer = (req: IncomingMessage, body: string): Answer => {
     calls.push({method, path: url.pathname + url.search, key: typeof key === 'string' ? key : '', body});
     switch (service) {
         case 'sonarr':
-        case 'radarr': return key === `${service}-key` ? arr(method, rest, body) : undefined;
+        case 'radarr': return key === `${service}-key` ? arr(service, method, rest, body) : undefined;
         case 'seerr': return key === 'seerr-key' ? seerr(method, rest, body) : undefined;
         case 'qbt': return rest === '/api/v2/torrents/info' ? ok([{name: 'made up'}]) : undefined;
         case 'tmdb': return tmdb(rest, url.searchParams);

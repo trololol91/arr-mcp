@@ -6,6 +6,10 @@ renames that heading to the version and starts a new one. Put what someone must 
 
 ## Unreleased
 
+### Changes
+
+- Apps that work at the same moment get only their own answers. They used to share one session.
+
 ## 0.1.1
 
 ### Changes

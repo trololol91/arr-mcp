@@ -2,6 +2,8 @@ import {createHash, randomBytes} from 'node:crypto';
 import type {Server} from 'node:http';
 import type {AddressInfo} from 'node:net';
 
+import {Client} from '@modelcontextprotocol/sdk/client/index.js';
+import {StreamableHTTPClientTransport} from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 
 import {createApp} from './http-transport.js';
@@ -153,36 +155,70 @@ describe('/mcp', () => {
         },
         ...(method === 'POST' && {body: typeof body === 'string' ? body : JSON.stringify(body)})
     });
-    const start = async (): Promise<string> => (await mcp(init)).headers.get('mcp-session-id') ?? '';
 
-    it('answers a signed-in client', async () => {
-        const session = await start();
-        const res = await mcp(list, {session});
+    it('answers a signed-in client without starting a session', async () => {
+        const first = await mcp(init);
+        expect(first.status).toBe(200);
+        expect(first.headers.get('mcp-session-id')).toBeNull();
+        expect(await first.text()).toContain('"name":"arr-mcp"');
+        const res = await mcp(list);
         expect(res.status).toBe(200);
         expect(await res.text()).toContain('sonarr_get_queue');
-        expect((await mcp('', {session, method: 'DELETE'})).status).toBe(200);
-        expect((await mcp(list, {session})).status).toBe(404);
+    });
+
+    it('still answers an app that kept a session from an earlier version', async () => {
+        const res = await mcp(list, {session: 'made-up-session'});
+        expect(res.status).toBe(200);
+        expect(await res.text()).toContain('sonarr_get_queue');
+    });
+
+    it('gives apps that work at the same moment only their own answers', async () => {
+        const real = fetch;
+        const waiting: (() => void)[] = [];
+        // The services answer only when both apps have asked, the last one first.
+        vi.stubGlobal('fetch', async (input: string | URL, options?: RequestInit) => {
+            const {hostname} = new URL(input);
+            if (!hostname.endsWith('.test')) return await real(input, options);
+            await new Promise<void>((resolve) => {
+                waiting.push(resolve);
+                if (waiting.length === 2) for (const go of waiting.splice(0).reverse()) go();
+            });
+            return new Response(JSON.stringify([{message: `from ${hostname}`}]));
+        });
+        const connect = async (): Promise<Client> => {
+            const client = new Client({name: 't', version: '0'});
+            await client.connect(new StreamableHTTPClientTransport(new URL(`${base}/mcp`), {
+                requestInit: {headers: {Authorization: 'Bearer made-up-token'}}
+            }));
+            return client;
+        };
+        const [one, two] = await Promise.all([connect(), connect()]);
+        for (let i = 0; i < 5; i++) {
+            const answers = await Promise.all([
+                one.callTool({name: 'sonarr_get_health', arguments: {}}, undefined, {timeout: 2000}),
+                two.callTool({name: 'radarr_get_health', arguments: {}}, undefined, {timeout: 2000})
+            ]);
+            expect(answers.map((a) => /from \w+/.exec(JSON.stringify(a))?.[0])).toEqual(['from sonarr', 'from radarr']);
+        }
     });
 
     it('refuses everyone else', async () => {
-        const session = await start();
-        expect((await mcp(init, {token: ''})).status).toBe(401);
-        expect((await mcp(init, {token: 'wrong'})).status).toBe(401);
-        expect((await mcp(list, {token: 'wrong', session})).status).toBe(401);
-        expect((await mcp('', {token: 'wrong', session, method: 'GET'})).status).toBe(401);
-        expect((await mcp('', {token: 'wrong', session, method: 'DELETE'})).status).toBe(401);
-        expect((await mcp(list, {session})).status).toBe(200);
+        for (const token of ['', 'wrong']) {
+            expect((await mcp(init, {token})).status).toBe(401);
+            expect((await mcp(list, {token})).status).toBe(401);
+            expect((await mcp('', {token, method: 'GET'})).status).toBe(401);
+            expect((await mcp('', {token, method: 'DELETE'})).status).toBe(401);
+        }
     });
 
     it('refuses a request that is too large', async () => {
-        const session = await start();
         const large = {...list, params: {text: 'x'.repeat(1024 * 1024)}};
-        const res = await mcp(large, {session});
+        const res = await mcp(large);
         expect(res.status).toBe(413);
         expect(await res.json()).toEqual({error: 'Request too large'});
         expect((await mcp(large, {token: 'wrong'})).status).toBe(401);
         const almost = {...list, params: {text: 'x'.repeat(1000 * 1000)}};
-        expect((await mcp(almost, {session})).status).toBe(200);
+        expect((await mcp(almost)).status).toBe(200);
     });
 
     it('says nothing about internals when a request fails', async () => {
@@ -203,10 +239,11 @@ describe('/mcp', () => {
     it('explains requests it cannot use', async () => {
         expect((await mcp('{')).status).toBe(400);
         expect((await mcp('')).status).toBe(400);
-        expect((await mcp(list)).status).toBe(400);
-        expect((await mcp(list, {session: 'x'})).status).toBe(404);
-        expect((await mcp('', {session: 'x', method: 'GET'})).status).toBe(404);
-        expect((await mcp('', {method: 'PUT'})).status).toBe(405);
+        expect((await mcp({text: 'not a message'})).status).toBe(400);
+        for (const method of ['GET', 'DELETE', 'PUT']) {
+            const res = await mcp('', {method});
+            expect([res.status, res.headers.get('allow')]).toEqual([405, 'POST']);
+        }
     });
 });
 

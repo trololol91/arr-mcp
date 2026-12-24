@@ -1,6 +1,8 @@
 # Design: each connected app gets its own token
 
-For issue #6. Not built yet: this page describes the plan. When it is done, `ARCHITECTURE.md` describes the result.
+For issue #6. This page describes the plan. When it is done, `ARCHITECTURE.md` describes the result.
+
+**Done so far:** number 2 of the [pull requests](#pull-requests), `/mcp` without sessions. The rest isn't in use yet.
 
 ## Summary
 
@@ -15,8 +17,8 @@ For issue #6. Not built yet: this page describes the plan. When it is done, `ARC
 2. `/authorize` shows the login page, where the user enters `MCP_AUTH_TOKEN`.
 3. The app exchanges a one-time code (with PKCE) for a token, which is `MCP_AUTH_TOKEN` itself. It never expires, and
    refresh requests are refused.
-4. The session ID is derived from the token, so all apps share one session. Two requests with the same number at the same
-   moment can receive each other's answers.
+4. Before number 2, the session ID was derived from the token, so all apps shared one session. Two requests with the same
+   number at the same moment could receive each other's answers.
 5. Registrations, logins and codes are only in memory. Apps survive a restart only because the token never changes.
 
 ## Tokens

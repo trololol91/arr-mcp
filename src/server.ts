@@ -61,6 +61,23 @@ const toZodShape = (schema: ToolInputSchema): Record<string, z.ZodTypeAny> => {
     return shape;
 };
 
+type UiPages = Record<'sonarr' | 'radarr' | 'tmdbDiscover' | 'anilist', string>;
+
+let loadedPages: UiPages | undefined;
+
+// Every request builds a server, so the pages are read from disk only once.
+const uiPages = (): UiPages => {
+    const uiDir = join(dirname(fileURLToPath(import.meta.url)), '../dist/ui');
+    const read = (page: string): string => readFileSync(join(uiDir, page, 'index.html'), 'utf-8');
+    loadedPages ??= {
+        sonarr: read('sonarr-releases'),
+        radarr: read('radarr-releases'),
+        tmdbDiscover: read('tmdb-discover'),
+        anilist: read('anilist')
+    };
+    return loadedPages;
+};
+
 export const createMcpServer = (): McpServer => {
     const server = new McpServer({name: 'arr-mcp', version});
 
@@ -79,12 +96,7 @@ export const createMcpServer = (): McpServer => {
         });
     }
 
-    const uiDir = join(dirname(fileURLToPath(import.meta.url)), '../dist/ui');
-    const sonarrHtml = readFileSync(join(uiDir, 'sonarr-releases', 'index.html'), 'utf-8');
-    const radarrHtml = readFileSync(join(uiDir, 'radarr-releases', 'index.html'), 'utf-8');
-    const tmdbDiscoverHtml = readFileSync(join(uiDir, 'tmdb-discover', 'index.html'), 'utf-8');
-    const anilistHtml = readFileSync(join(uiDir, 'anilist', 'index.html'), 'utf-8');
-
+    const pages = uiPages();
     const trimAnilist = trimAnilistItem;
 
     registerAppTool(server, 'sonarr_interactive_search_ui', {
@@ -112,7 +124,7 @@ export const createMcpServer = (): McpServer => {
     registerAppResource(server, 'Sonarr Release Browser', 'ui://arr-mcp/sonarr-releases.html',
         {description: 'Interactive release table for Sonarr episodes'},
         () => ({
-            contents: [{uri: 'ui://arr-mcp/sonarr-releases.html', mimeType: RESOURCE_MIME_TYPE, text: sonarrHtml}]
+            contents: [{uri: 'ui://arr-mcp/sonarr-releases.html', mimeType: RESOURCE_MIME_TYPE, text: pages.sonarr}]
         })
     );
 
@@ -141,7 +153,7 @@ export const createMcpServer = (): McpServer => {
     registerAppResource(server, 'Radarr Release Browser', 'ui://arr-mcp/radarr-releases.html',
         {description: 'Interactive release table for Radarr movies'},
         () => ({
-            contents: [{uri: 'ui://arr-mcp/radarr-releases.html', mimeType: RESOURCE_MIME_TYPE, text: radarrHtml}]
+            contents: [{uri: 'ui://arr-mcp/radarr-releases.html', mimeType: RESOURCE_MIME_TYPE, text: pages.radarr}]
         })
     );
 
@@ -240,7 +252,7 @@ export const createMcpServer = (): McpServer => {
             contents: [{
                 uri: 'ui://arr-mcp/anilist.html',
                 mimeType: RESOURCE_MIME_TYPE,
-                text: anilistHtml,
+                text: pages.anilist,
                 _meta: {ui: {csp: {resourceDomains: ['https://s4.anilist.co']}}}
             }]
         })
@@ -252,7 +264,7 @@ export const createMcpServer = (): McpServer => {
             contents: [{
                 uri: 'ui://arr-mcp/tmdb-discover.html',
                 mimeType: RESOURCE_MIME_TYPE,
-                text: tmdbDiscoverHtml,
+                text: pages.tmdbDiscover,
                 _meta: {ui: {csp: {resourceDomains: ['https://image.tmdb.org']}}}
             }]
         })
