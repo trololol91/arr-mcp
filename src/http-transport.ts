@@ -1,21 +1,23 @@
+import {createServer} from 'node:http';
+import type {Server} from 'node:http';
+
 import express from 'express';
 import type {ErrorRequestHandler, Express} from 'express';
 import {rateLimit} from 'express-rate-limit';
-import {mcpAuthRouter} from '@modelcontextprotocol/sdk/server/auth/router.js';
+import {requireBearerAuth} from '@modelcontextprotocol/sdk/server/auth/middleware/bearerAuth.js';
+import {
+    getOAuthProtectedResourceMetadataUrl, mcpAuthRouter
+} from '@modelcontextprotocol/sdk/server/auth/router.js';
 import {StreamableHTTPServerTransport} from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 
+import {openConnectionStore} from './connection-store.js';
 import {createMcpServer, TOOL_COUNT} from './server.js';
-import {createOAuthProvider, finishLogin, isAccessToken} from './oauth-provider.js';
+import {createOAuthProvider, finishLogin, isAuthToken} from './oauth-provider.js';
+import type {AppStore} from './oauth-provider.js';
 
 const MAX_BODY = '1mb';
 const LOGIN_WINDOW_MS = 15 * 60 * 1000;
 const MAX_FAILED_LOGINS = 10;
-
-const extractBearerToken = (authHeader: string | undefined): string | null => {
-    if (!authHeader?.startsWith('Bearer ')) return null;
-    const token = authHeader.slice('Bearer '.length).trim();
-    return token || null;
-};
 
 /** Answers a request that could not be read, such as one that is too large, without internals. */
 const refuse: ErrorRequestHandler = (err: {status?: number}, _req, res, next): void => {
@@ -28,15 +30,23 @@ const refuse: ErrorRequestHandler = (err: {status?: number}, _req, res, next): v
     res.status(status).json({error: status === 413 ? 'Request too large' : 'Request failed'});
 };
 
-export const createApp = (issuerUrl: URL): Express => {
-    const oauthProvider = createOAuthProvider();
+export const createApp = (issuerUrl: URL, apps: AppStore): Express => {
+    const oauthProvider = createOAuthProvider(apps);
 
     const app = express();
     // One reverse proxy in front (a tunnel or web server): its X-Forwarded-For gives the client
     // address, so the sign-in rate limits count per client and not for everyone together.
     app.set('trust proxy', 1);
 
-    app.use(mcpAuthRouter({provider: oauthProvider, issuerUrl}));
+    // Nobody can be recognised without the file. Not a 401: an app would throw its tokens away.
+    app.use((_req, res, next) => {
+        if (apps.available()) next();
+        else res.status(503).json({error: 'Temporarily unavailable, see the log'});
+    });
+
+    // The address that apps connect to: a strict app refuses details that name another one.
+    const resourceServerUrl = new URL('/mcp', issuerUrl);
+    app.use(mcpAuthRouter({provider: oauthProvider, issuerUrl, resourceServerUrl}));
 
     // Only failed logins count, per client address.
     const loginLimit = rateLimit({
@@ -51,7 +61,7 @@ export const createApp = (issuerUrl: URL): Express => {
     app.post('/oauth/submit', loginLimit, express.urlencoded({extended: false}), (req, res) => {
         const {token, login} = (req.body ?? {}) as Record<string, unknown>;
 
-        if (typeof token !== 'string' || !isAccessToken(token)) {
+        if (typeof token !== 'string' || !isAuthToken(token)) {
             res.status(401).type('html').send(`<!DOCTYPE html>
 <html lang="en"><head><meta charset="UTF-8"><title>arr-mcp</title></head>
 <body style="font-family:system-ui;text-align:center;padding:48px;color:#c00">
@@ -74,14 +84,14 @@ export const createApp = (issuerUrl: URL): Express => {
 
     // Without sessions: each request gets its own server and transport, so an answer can only go to
     // the request that asked for it, and a restart leaves nothing behind.
-    app.all('/mcp', (req, res, next) => {
+    app.all('/mcp', (req, _res, next) => {
         console.error(`[arr-mcp] ${req.method} /mcp auth=${req.headers.authorization ? 'yes' : 'NO'}`);
-
-        const token = extractBearerToken(req.headers.authorization);
-        if (!token || !isAccessToken(token)) {
-            res.status(401).json({error: 'Unauthorized'});
-            return;
-        }
+        next();
+    }, requireBearerAuth({
+        verifier: oauthProvider,
+        // Tells an app without a valid token where to sign in or refresh.
+        resourceMetadataUrl: getOAuthProtectedResourceMetadataUrl(resourceServerUrl)
+    }), (req, res, next) => {
         if (req.method !== 'POST') {
             res.status(405).set('Allow', 'POST').json({error: 'Method Not Allowed'});
             return;
@@ -110,14 +120,27 @@ export const createApp = (issuerUrl: URL): Express => {
     return app;
 };
 
-export const startHttpServer = async (): Promise<void> => {
+export const startHttpServer = async (): Promise<Server> => {
     const port = parseInt(process.env.MCP_PORT ?? '3000', 10);
-    const app = createApp(new URL(process.env.ISSUER_URL ?? `http://localhost:${port}`));
+    const issuerUrl = new URL(process.env.ISSUER_URL ?? `http://localhost:${port}`);
+    const server = createServer();
 
     await new Promise<void>((resolve, reject) => {
-        app.listen(port, () => {
-            console.error(`[arr-mcp] HTTP transport listening on port ${port}`);
-            resolve();
-        }).on('error', reject);
+        server.once('error', reject).listen(port, resolve);
     });
+    // Only now: opening the file takes it over, so a second start that finds the port in use must
+    // not get this far. No request is read before this has finished.
+    try {
+        const apps: AppStore = openConnectionStore({
+            dir: process.env.DATA_DIR ?? './data',
+            key: process.env.MCP_AUTH_TOKEN ?? ''
+        });
+        server.on('close', () => { apps.close(); });
+        server.on('request', createApp(issuerUrl, apps));
+    } catch (err) {
+        server.close();
+        throw err;
+    }
+    console.error(`[arr-mcp] HTTP transport listening on port ${port}`);
+    return server;
 };

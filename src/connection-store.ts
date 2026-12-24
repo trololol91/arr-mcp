@@ -315,7 +315,10 @@ export const openConnectionStore = <R extends Registration>(
     try {
         state = {...read(), owner};
     } catch (err) {
-        if ((err as NodeJS.ErrnoException).code !== 'ENOENT') {
+        const {code} = err as NodeJS.ErrnoException;
+        // The folder or the file belongs to someone else: that doesn't make it damaged.
+        if (code === 'EACCES' || code === 'EPERM') throw cantWrite(err);
+        if (code !== 'ENOENT') {
             throw new Error(`${file} is damaged or can't be read. Restore a copy, or delete it: `
                 + `then every app has to sign in again. ${reason(err)}`, {cause: err});
         }

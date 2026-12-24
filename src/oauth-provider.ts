@@ -1,10 +1,12 @@
 import {createHash, randomUUID, timingSafeEqual} from 'node:crypto';
 
-import {InvalidGrantError, InvalidTokenError} from '@modelcontextprotocol/sdk/server/auth/errors.js';
+import {InvalidGrantError, InvalidTokenError, ServerError} from '@modelcontextprotocol/sdk/server/auth/errors.js';
 import type {OAuthServerProvider} from '@modelcontextprotocol/sdk/server/auth/provider.js';
 import type {OAuthClientInformationFull, OAuthTokens} from '@modelcontextprotocol/sdk/shared/auth.js';
 import type {AuthInfo} from '@modelcontextprotocol/sdk/server/auth/types.js';
 import type {Response} from 'express';
+
+import type {ConnectionStore, Tokens} from './connection-store.js';
 
 /**
  * A checked /authorize request that waits for the access token to be entered.
@@ -22,6 +24,7 @@ const LOGIN_TTL_MS = 10 * 60 * 1000;
 const CODE_TTL_MS = 5 * 60 * 1000;
 const MAX_ENTRIES = 1000;
 
+/** Registered, but not signed in yet. The store keeps the others. */
 const clients = new Map<string, OAuthClientInformationFull>();
 const logins = new Map<string, LoginRequest>();
 const codes = new Map<string, LoginRequest>();
@@ -47,7 +50,8 @@ const authToken = (): string => {
     return t;
 };
 
-export const isAccessToken = (given: string): boolean => {
+/** Whether it is MCP_AUTH_TOKEN, which is only for finishing a login. Apps get their own tokens. */
+export const isAuthToken = (given: string): boolean => {
     const hash = (value: string): Buffer => createHash('sha256').update(value).digest();
     return timingSafeEqual(hash(given), hash(authToken()));
 };
@@ -75,10 +79,34 @@ const codeFor = (client: OAuthClientInformationFull, code: string): LoginRequest
     return entry;
 };
 
-export const createOAuthProvider = (): OAuthServerProvider => ({
+/** What fails here is a temporary error: it must never look like a refused token. */
+const attempt = <T>(action: () => T): T => {
+    try {
+        return action();
+    } catch (err) {
+        console.error('[arr-mcp] Request failed:', err instanceof Error ? err.message : err);
+        throw new ServerError('Temporarily unavailable');
+    }
+};
+
+const answer = ({access, refresh, accessExpiresAt}: Tokens): OAuthTokens => ({
+    access_token: access,
+    token_type: 'bearer',
+    expires_in: Math.max(0, Math.floor((accessExpiresAt - Date.now()) / 1000)),
+    refresh_token: refresh
+});
+
+export type AppStore = ConnectionStore<OAuthClientInformationFull>;
+
+export const createOAuthProvider = (apps: AppStore): OAuthServerProvider => ({
     clientsStore: {
-        getClient: (clientId: string) => clients.get(clientId),
-        registerClient: (client: OAuthClientInformationFull) => {
+        getClient: (clientId: string) =>
+            clients.get(clientId) ?? attempt(() => apps.client(clientId)),
+        registerClient: (given: OAuthClientInformationFull) => {
+            // Every app is a public client, whatever it asked for: no secret to store or to leak.
+            const client = {...given, token_endpoint_auth_method: 'none'};
+            delete client.client_secret;
+            delete client.client_secret_expires_at;
             for (const id of clients.keys()) {
                 if (clients.size < MAX_ENTRIES) break;
                 clients.delete(id);
@@ -144,23 +172,31 @@ export const createOAuthProvider = (): OAuthServerProvider => ({
         redirectUri
     ): Promise<OAuthTokens> => {
         const entry = codeFor(client, authorizationCode);
-        codes.delete(authorizationCode);
         if (redirectUri !== undefined && redirectUri !== entry.redirectUri) {
+            codes.delete(authorizationCode);
             throw new InvalidGrantError('redirect_uri does not match the authorization request');
         }
-        return Promise.resolve({access_token: authToken(), token_type: 'bearer'});
+        // If this can't be saved, the code stays valid, so the app can try again.
+        const tokens = attempt(() => apps.connect(client, entry.redirectUri));
+        codes.delete(authorizationCode);
+        clients.delete(client.client_id);   // the store has it now, with its own limits
+        return Promise.resolve(answer(tokens));
     },
 
-    // No refresh token is ever issued, so none can be valid. Registration is open to anyone:
-    // answering here with a token would hand the access token to the whole internet.
-    exchangeRefreshToken: (): Promise<OAuthTokens> => {
-        throw new InvalidGrantError('Refresh tokens are not supported');
+    exchangeRefreshToken: (client, refreshToken): Promise<OAuthTokens> => {
+        const tokens = attempt(() => apps.refresh(client.client_id, refreshToken));
+        if (!tokens) throw new InvalidGrantError('Invalid or expired refresh token');
+        return Promise.resolve(answer(tokens));
     },
 
     verifyAccessToken: (token: string): Promise<AuthInfo> => {
-        if (!isAccessToken(token)) {
-            throw new InvalidTokenError('Invalid access token');
-        }
-        return Promise.resolve({token, clientId: 'arr-mcp', scopes: []});
+        const found = attempt(() => apps.verify(token));
+        if (!found) throw new InvalidTokenError('Invalid or expired access token');
+        return Promise.resolve({
+            token,
+            clientId: found.clientId,
+            scopes: [],
+            expiresAt: Math.ceil(found.expiresAt / 1000)
+        });
     }
 });

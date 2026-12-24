@@ -1,3 +1,5 @@
+import {createHash, randomBytes, randomInt} from 'node:crypto';
+
 import {Client} from '@modelcontextprotocol/sdk/client/index.js';
 import {StreamableHTTPClientTransport} from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import type {FrameLocator, Page} from '@playwright/test';
@@ -9,10 +11,51 @@ export const TOKEN = process.env.MCP_AUTH_TOKEN ?? '';
 export interface Result {content: {type: string; text: string}[]; isError?: boolean}
 export type CallTool = (name: string, args?: Record<string, unknown>) => Promise<Result>;
 
-export const connect = async (): Promise<Client> => {
+export interface App {client: string; access: string; refresh: string}
+
+const CALLBACK = `${FAKES}/callback`;
+
+/** Asks for tokens, with a code or a refresh token. */
+export const tokens = async (client: string, fields: Record<string, string>): Promise<App> => {
+    const res = await fetch(`${ADDRESS}/token`, {
+        method: 'POST', body: new URLSearchParams({client_id: client, ...fields})
+    });
+    if (!res.ok) throw new Error(`no tokens: ${res.status}`);
+    const body = await res.json() as {access_token: string; refresh_token: string};
+    return {client, access: body.access_token, refresh: body.refresh_token};
+};
+
+/** Signs in as a new app, without a browser. server.spec.ts does it with one. */
+export const signIn = async (): Promise<App> => {
+    // Registrations are limited per address, and every test needs one.
+    const from = {'X-Forwarded-For': `198.51.100.${randomInt(1, 255)}`};
+    const registered = await fetch(`${ADDRESS}/register`, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json', ...from},
+        body: JSON.stringify({redirect_uris: [CALLBACK], client_name: 'e2e'})
+    });
+    const {client_id: client} = await registered.json() as {client_id: string};
+    const verifier = randomBytes(32).toString('base64url');
+    const query = new URLSearchParams({
+        client_id: client, redirect_uri: CALLBACK, response_type: 'code', code_challenge_method: 'S256',
+        code_challenge: createHash('sha256').update(verifier).digest('base64url')
+    });
+    const page = await (await fetch(`${ADDRESS}/authorize?${query.toString()}`)).text();
+    const login = /name="login" value="([^"]+)"/.exec(page)?.[1] ?? '';
+    const done = await fetch(`${ADDRESS}/oauth/submit`, {
+        method: 'POST', body: new URLSearchParams({login, token: TOKEN}), redirect: 'manual'
+    });
+    const code = new URL(done.headers.get('location') ?? '').searchParams.get('code') ?? '';
+    return await tokens(client, {
+        grant_type: 'authorization_code', code, code_verifier: verifier, redirect_uri: CALLBACK
+    });
+};
+
+export const connect = async (app?: App): Promise<Client> => {
+    const {access} = app ?? await signIn();
     const client = new Client({name: 'e2e', version: '0'});
     await client.connect(new StreamableHTTPClientTransport(new URL(`${ADDRESS}/mcp`), {
-        requestInit: {headers: {Authorization: `Bearer ${TOKEN}`}}
+        requestInit: {headers: {Authorization: `Bearer ${access}`}}
     }));
     return client;
 };

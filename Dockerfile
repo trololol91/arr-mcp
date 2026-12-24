@@ -28,6 +28,10 @@ RUN npm ci --omit=dev --ignore-scripts
 
 COPY --from=builder /app/dist ./dist
 
+# The connected apps are kept here. A new volume gets the owner of this folder.
+RUN mkdir -m 700 /data && chown nodejs /data
+ENV DATA_DIR=/data
+
 USER nodejs
 
 EXPOSE 3000

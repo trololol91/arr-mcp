@@ -106,11 +106,14 @@ cd arr-mcp
 docker build -t arr-mcp .
 ```
 
+To run it without the compose file, add `-v arr-mcp-data:/data`, so that apps stay signed in when the container is replaced.
+
 ### Connect to Claude.ai
 
 1. claude.ai → Settings → Integrations → Add custom connector
 2. URL: `https://your-domain.com/mcp`
-3. Complete the OAuth login with your `MCP_AUTH_TOKEN`
+3. Complete the OAuth login with your `MCP_AUTH_TOKEN`. The app gets a token of its own and refreshes it by itself; after 90
+   days without use it has to sign in again
 
 Once connected, Claude will list all 92 tools automatically. No configuration beyond env vars is needed.
 
@@ -131,6 +134,7 @@ See `docker-compose.example.yml` for an annotated example.
 | `QBT_URL` | `http://gluetun:9081` | qBittorrent WebUI. The server doesn't sign in: allow its address in qBittorrent |
 | `TMDB_API_KEY` | required | themoviedb.org → Settings → API |
 | `MCP_PORT` | `3000` | |
+| `DATA_DIR` | `./data`, in the image `/data` | Folder for the connected apps. Keep it on a volume, one per server |
 
 The server expects one reverse proxy (or tunnel) in front of it.
 
