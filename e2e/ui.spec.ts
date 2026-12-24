@@ -47,6 +47,9 @@ test('TMDB: look closer, request, filter and page', async ({page}) => {
 
     await ui.getByRole('button', {name: 'Load more'}).click();
     await expect(ui.locator('.card')).toHaveCount(4);
+    await ui.locator('#f-genres-include').fill('Acton');
+    await ui.getByRole('button', {name: 'Apply'}).click();
+    await expect(ui.getByText('Unknown movie genre: "Acton". Valid: Action')).toBeVisible();
     await ui.locator('#f-genres-include').fill('Action');
     await ui.getByRole('button', {name: 'Apply'}).click();
     await expect(ui.locator('.card .title')).toHaveText(['Filtered']);
@@ -56,7 +59,7 @@ test('AniList: look closer, request, page and sort', async ({page}) => {
     const ui = await openUi(page, client, 'anilist_trending_ui');
     const titles = ui.locator('.card .title');
     const card = ui.locator('.card').filter({hasText: 'Anime 7'});
-    await expect(titles).toHaveText(['Anime 7', 'Anime 3']);
+    await expect(titles).toHaveText(['Anime 3', 'Anime 7']);   // the server's order, not by score
     await card.getByRole('button', {name: '···'}).click();
     await expect(card.locator('.overview')).toHaveText('The "whole"story');
     await card.getByRole('button', {name: 'Request'}).click();
@@ -66,7 +69,7 @@ test('AniList: look closer, request, page and sort', async ({page}) => {
     );
 
     await ui.getByRole('button', {name: 'Load more'}).click();
-    await expect(titles).toHaveText(['Anime 7', 'Anime 5', 'Anime 3']);
-    await ui.getByRole('button', {name: 'Score ↑'}).click();
-    await expect(titles).toHaveText(['Anime 3', 'Anime 7']);
+    await expect(titles).toHaveText(['Anime 3', 'Anime 7', 'Anime 5']);
+    await ui.getByRole('button', {name: 'Score ↓'}).click();
+    await expect(titles).toHaveText(['Anime 7', 'Anime 3']);
 });
