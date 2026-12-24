@@ -1,5 +1,6 @@
 import {serrGet, serrPost} from '../services/seerr.js';
-import type {ToolModule} from './types.js';
+import {text} from './args.js';
+import type {DiscoverPage, ToolModule} from './types.js';
 
 export const serrTools: ToolModule[] = [
     {
@@ -13,7 +14,7 @@ export const serrTools: ToolModule[] = [
             },
             required: ['query']
         },
-        handle: async (args) => serrGet(`/search?query=${encodeURIComponent(String(args['query']))}&page=${(args['page'] as number | undefined) ?? 1}`)
+        handle: async (args) => serrGet(`/search?query=${encodeURIComponent(String(args.query))}&page=${(args.page as number | undefined) ?? 1}`)
     },
     {
         name: 'seerr_get_requests',
@@ -29,8 +30,8 @@ export const serrTools: ToolModule[] = [
             }
         },
         handle: async (args) => {
-            const filter = (args['filter'] as string | undefined) ?? 'all';
-            const take = (args['pageSize'] as number | undefined) ?? 20;
+            const filter = (args.filter as string | undefined) ?? 'all';
+            const take = (args.pageSize as number | undefined) ?? 20;
             return serrGet(`/request?take=${take}&skip=0&filter=${filter}&sort=added`);
         }
     },
@@ -44,7 +45,7 @@ export const serrTools: ToolModule[] = [
             },
             required: ['tmdbId']
         },
-        handle: async (args) => serrPost('/request', {mediaType: 'movie', mediaId: args['tmdbId']})
+        handle: async (args) => serrPost('/request', {mediaType: 'movie', mediaId: args.tmdbId})
     },
     {
         name: 'seerr_request_tv',
@@ -65,10 +66,10 @@ export const serrTools: ToolModule[] = [
         handle: async (args) => {
             const body: Record<string, unknown> = {
                 mediaType: 'tv',
-                mediaId: args['tmdbId'],
-                tvdbId: args['tvdbId']
+                mediaId: args.tmdbId,
+                tvdbId: args.tvdbId
             };
-            body['seasons'] = args['seasons'] !== undefined ? args['seasons'] : 'all';
+            body.seasons = args.seasons !== undefined ? args.seasons : 'all';
             return serrPost('/request', body);
         }
     },
@@ -82,7 +83,7 @@ export const serrTools: ToolModule[] = [
             },
             required: ['requestId']
         },
-        handle: async (args) => serrPost(`/request/${args['requestId']}/approve`, {})
+        handle: async (args) => serrPost(`/request/${text(args.requestId)}/approve`, {})
     },
     {
         name: 'seerr_decline_request',
@@ -94,7 +95,7 @@ export const serrTools: ToolModule[] = [
             },
             required: ['requestId']
         },
-        handle: async (args) => serrPost(`/request/${args['requestId']}/decline`, {})
+        handle: async (args) => serrPost(`/request/${text(args.requestId)}/decline`, {})
     },
     {
         name: 'seerr_trending',
@@ -106,7 +107,7 @@ export const serrTools: ToolModule[] = [
             }
         },
         handle: async (args) => {
-            const raw = await serrGet(`/discover/trending?page=${(args['page'] as number | undefined) ?? 1}`) as DiscoverRaw;
+            const raw = await serrGet(`/discover/trending?page=${(args.page as number | undefined) ?? 1}`) as DiscoverRaw;
             return {...raw, results: await applyBlocklistFilter(raw.results)};
         }
     },
@@ -120,7 +121,7 @@ export const serrTools: ToolModule[] = [
             }
         },
         handle: async (args) => {
-            const raw = await serrGet(`/discover/movies?page=${(args['page'] as number | undefined) ?? 1}`) as DiscoverRaw;
+            const raw = await serrGet(`/discover/movies?page=${(args.page as number | undefined) ?? 1}`) as DiscoverRaw;
             return {...raw, results: await applyBlocklistFilter(raw.results)};
         }
     },
@@ -134,7 +135,7 @@ export const serrTools: ToolModule[] = [
             }
         },
         handle: async (args) => {
-            const raw = await serrGet(`/discover/movies/upcoming?page=${(args['page'] as number | undefined) ?? 1}`) as DiscoverRaw;
+            const raw = await serrGet(`/discover/movies/upcoming?page=${(args.page as number | undefined) ?? 1}`) as DiscoverRaw;
             return {...raw, results: await applyBlocklistFilter(raw.results)};
         }
     },
@@ -148,7 +149,7 @@ export const serrTools: ToolModule[] = [
             }
         },
         handle: async (args) => {
-            const raw = await serrGet(`/discover/tv?page=${(args['page'] as number | undefined) ?? 1}`) as DiscoverRaw;
+            const raw = await serrGet(`/discover/tv?page=${(args.page as number | undefined) ?? 1}`) as DiscoverRaw;
             return {...raw, results: await applyBlocklistFilter(raw.results)};
         }
     },
@@ -163,7 +164,7 @@ export const serrTools: ToolModule[] = [
             },
             required: ['tmdbId']
         },
-        handle: async (args) => serrGet(`/movie/${args['tmdbId']}/recommendations?page=${(args['page'] as number | undefined) ?? 1}`)
+        handle: async (args) => serrGet(`/movie/${text(args.tmdbId)}/recommendations?page=${(args.page as number | undefined) ?? 1}`)
     },
     {
         name: 'seerr_tv_recommendations',
@@ -176,7 +177,7 @@ export const serrTools: ToolModule[] = [
             },
             required: ['tmdbId']
         },
-        handle: async (args) => serrGet(`/tv/${args['tmdbId']}/recommendations?page=${(args['page'] as number | undefined) ?? 1}`)
+        handle: async (args) => serrGet(`/tv/${text(args.tmdbId)}/recommendations?page=${(args.page as number | undefined) ?? 1}`)
     },
     {
         name: 'seerr_get_overview',
@@ -190,7 +191,7 @@ export const serrTools: ToolModule[] = [
             required: ['tmdbId', 'mediaType']
         },
         handle: async (args) => {
-            const path = args['mediaType'] === 'movie' ? `/movie/${args['tmdbId']}` : `/tv/${args['tmdbId']}`;
+            const path = args.mediaType === 'movie' ? `/movie/${text(args.tmdbId)}` : `/tv/${text(args.tmdbId)}`;
             const details = await serrGet(path) as {overview?: string};
             return details.overview ?? '';
         }
@@ -202,14 +203,14 @@ export const serrTools: ToolModule[] = [
             type: 'object',
             properties: {
                 tmdbId: {type: 'number', description: 'TMDB id'},
-                mediaType: {type: 'string', description: 'movie or tv'},
+                mediaType: {type: 'string', description: 'movie or tv'}
             },
-            required: ['tmdbId', 'mediaType'],
+            required: ['tmdbId', 'mediaType']
         },
         handle: async (args) => {
-            const path = args['mediaType'] === 'movie'
-                ? `/movie/${args['tmdbId']}/ratingscombined`
-                : `/tv/${args['tmdbId']}/ratings`;
+            const path = args.mediaType === 'movie'
+                ? `/movie/${text(args.tmdbId)}/ratingscombined`
+                : `/tv/${text(args.tmdbId)}/ratings`;
             try {
                 return await serrGet(path);
             } catch (err: unknown) {
@@ -230,13 +231,13 @@ export const serrTools: ToolModule[] = [
             required: ['tmdbId', 'mediaType']
         },
         handle: async (args) => {
-            if (args['mediaType'] === 'movie') {
-                return serrPost('/request', {mediaType: 'movie', mediaId: args['tmdbId']});
+            if (args.mediaType === 'movie') {
+                return serrPost('/request', {mediaType: 'movie', mediaId: args.tmdbId});
             }
-            const details = await serrGet(`/tv/${args['tmdbId']}`) as {externalIds?: {tvdbId?: number}};
+            const details = await serrGet(`/tv/${text(args.tmdbId)}`) as {externalIds?: {tvdbId?: number}};
             const tvdbId = details.externalIds?.tvdbId;
             if (!tvdbId) throw new Error('Could not resolve TVDB id for this TV show');
-            return serrPost('/request', {mediaType: 'tv', mediaId: args['tmdbId'], tvdbId, seasons: 'all'});
+            return serrPost('/request', {mediaType: 'tv', mediaId: args.tmdbId, tvdbId, seasons: 'all'});
         }
     },
     {
@@ -246,25 +247,25 @@ export const serrTools: ToolModule[] = [
             type: 'object',
             properties: {
                 title: {type: 'string', description: 'Primary title to search (romaji)'},
-                altTitle: {type: 'string', description: 'Alternative title if primary not found (english)'},
+                altTitle: {type: 'string', description: 'Alternative title if primary not found (english)'}
             },
             required: ['title']
         },
         handle: async (args) => {
-            const titles = [args['title'] as string];
-            if (args['altTitle']) titles.push(args['altTitle'] as string);
+            const titles = [args.title as string];
+            if (args.altTitle) titles.push(args.altTitle as string);
 
             for (const t of titles) {
-                const results = await serrGet(`/search?query=${encodeURIComponent(t)}&page=1`) as {results?: Array<Record<string, unknown>>};
-                const tvResult = (results.results ?? []).find((r) => r['mediaType'] === 'tv');
+                const results = await serrGet(`/search?query=${encodeURIComponent(t)}&page=1`) as {results?: Record<string, unknown>[]};
+                const tvResult = (results.results ?? []).find((r) => r.mediaType === 'tv');
                 if (tvResult) {
-                    const details = await serrGet(`/tv/${tvResult['id']}`) as {externalIds?: {tvdbId?: number}};
+                    const details = await serrGet(`/tv/${text(tvResult.id)}`) as {externalIds?: {tvdbId?: number}};
                     const tvdbId = details.externalIds?.tvdbId;
                     if (!tvdbId) continue;
-                    return serrPost('/request', {mediaType: 'tv', mediaId: tvResult['id'], tvdbId, seasons: 'all'});
+                    return serrPost('/request', {mediaType: 'tv', mediaId: tvResult.id, tvdbId, seasons: 'all'});
                 }
             }
-            throw new Error(`"${args['title'] as string}" not found in Seerr`);
+            throw new Error(`"${args.title as string}" not found in Seerr`);
         }
     },
     {
@@ -283,51 +284,53 @@ export const serrTools: ToolModule[] = [
                 trending: '/discover/trending',
                 popular_movies: '/discover/movies',
                 popular_tv: '/discover/tv',
-                upcoming: '/discover/movies/upcoming',
+                upcoming: '/discover/movies/upcoming'
             };
-            const path = paths[args['type'] as string];
-            if (!path) throw new Error(`Unknown discover type: ${args['type'] as string}`);
-            const raw = await serrGet(`${path}?page=${args['page'] as number}`) as DiscoverRaw;
+            const path = paths[args.type as string];
+            if (!path) throw new Error(`Unknown discover type: ${args.type as string}`);
+            const raw = await serrGet(`${path}?page=${args.page as number}`) as DiscoverRaw;
             const filtered = await applyBlocklistFilter(raw.results);
-            return trimDiscoverPage({...raw, results: filtered}, args['type'] as string);
+            return trimDiscoverPage({...raw, results: filtered}, args.type as string);
         }
-    },
+    }
 ];
 
 const TMDB_IMG = 'https://image.tmdb.org/t/p/w342';
 
-type DiscoverRaw = {page: number; totalPages: number; results: Record<string, unknown>[]};
+interface DiscoverRaw {page: number; totalPages: number; results: Record<string, unknown>[]}
 
-export const applyBlocklistFilter = async (results: Record<string, unknown>[]): Promise<Record<string, unknown>[]> => {
+export const applyBlocklistFilter = async (
+    results: Record<string, unknown>[]
+): Promise<Record<string, unknown>[]> => {
     const [settings, bl] = await Promise.all([
         serrGet('/settings/main') as Promise<{blocklistLanguage?: string; blocklistRegion?: string}>,
-        serrGet('/blocklist?take=1000') as Promise<{results: Array<{tmdbId: number}>}>,
+        serrGet('/blocklist?take=1000') as Promise<{results: {tmdbId: number}[]}>
     ]);
     const blockedLangs = new Set((settings.blocklistLanguage ?? '').split(',').map((l) => l.trim()).filter(Boolean));
     const blockedRegions = new Set((settings.blocklistRegion ?? '').split(',').map((r) => r.trim()).filter(Boolean));
     const blockedIds = new Set(bl.results.map((r) => r.tmdbId));
     return results.filter((r) => {
-        if (blockedIds.has(r['id'] as number)) return false;
-        if (blockedLangs.size && blockedLangs.has(r['originalLanguage'] as string)) return false;
+        if (blockedIds.has(r.id as number)) return false;
+        if (blockedLangs.size && blockedLangs.has(r.originalLanguage as string)) return false;
         if (blockedRegions.size) {
-            const countries = r['originCountry'] as string[] | undefined;
+            const countries = r.originCountry as string[] | undefined;
             if (countries?.some((c) => blockedRegions.has(c))) return false;
         }
         return true;
     });
 };
 
-export const trimDiscoverPage = (raw: DiscoverRaw, type: string) => ({
+export const trimDiscoverPage = (raw: DiscoverRaw, type: string): DiscoverPage => ({
     type,
     page: raw.page,
     totalPages: raw.totalPages,
     items: raw.results.slice(0, 10).map((r) => ({
-        mid: r['id'],
-        mt: r['mediaType'] === 'movie' ? 'm' : 't',
-        ti: r['title'] ?? r['name'],
-        yr: new Date(String(r['releaseDate'] ?? r['firstAirDate'] ?? '1970')).getFullYear(),
-        po: r['posterPath'] ? `${TMDB_IMG}${r['posterPath'] as string}` : null,
-        ov: r['overview'] ? String(r['overview']).slice(0, 150) : null,
-        st: (r['mediaInfo'] as Record<string, unknown> | null)?.['status'] ?? null,
-    })),
+        mid: r.id,
+        mt: r.mediaType === 'movie' ? 'm' : 't',
+        ti: r.title ?? r.name,
+        yr: new Date((r.releaseDate ?? r.firstAirDate ?? '1970') as string).getFullYear(),
+        po: r.posterPath ? `${TMDB_IMG}${r.posterPath as string}` : null,
+        ov: r.overview ? (r.overview as string).slice(0, 150) : null,
+        st: (r.mediaInfo as Record<string, unknown> | null)?.status ?? null
+    }))
 });

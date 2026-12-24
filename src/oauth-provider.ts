@@ -6,7 +6,10 @@ import type {OAuthClientInformationFull, OAuthTokens} from '@modelcontextprotoco
 import type {AuthInfo} from '@modelcontextprotocol/sdk/server/auth/types.js';
 import type {Response} from 'express';
 
-/** A checked /authorize request that waits for the access token to be entered. Kept here, never sent to the browser. */
+/**
+ * A checked /authorize request that waits for the access token to be entered.
+ * Kept here, never sent to the browser.
+ */
 interface LoginRequest {
     clientId: string;
     redirectUri: string;
@@ -23,7 +26,7 @@ const clients = new Map<string, OAuthClientInformationFull>();
 const logins = new Map<string, LoginRequest>();
 const codes = new Map<string, LoginRequest>();
 
-/** Adds an entry and drops expired and then the oldest ones: anyone may register and open the login page. */
+/** Adds an entry, dropping expired and then the oldest ones: anyone may open the login page. */
 const store = (map: Map<string, LoginRequest>, key: string, entry: LoginRequest): void => {
     for (const [k, v] of map) if (v.expiresAt < Date.now()) map.delete(k);
     for (const k of map.keys()) {
@@ -49,7 +52,7 @@ export const isAccessToken = (given: string): boolean => {
     return timingSafeEqual(hash(given), hash(authToken()));
 };
 
-/** Finishes a login: the address to send the browser to, or null when the login is unknown, expired or used. */
+/** Finishes a login: the address to send the browser to, or null when it is unknown or expired. */
 export const finishLogin = (loginId: string): string | null => {
     const login = live(logins, loginId);
     if (!login) return null;
@@ -66,7 +69,7 @@ const escapeHtml = (text: string): string => text.replace(/[&<>"']/g, (c) => `&#
 
 const codeFor = (client: OAuthClientInformationFull, code: string): LoginRequest => {
     const entry = live(codes, code);
-    if (!entry || entry.clientId !== client.client_id) {
+    if (entry?.clientId !== client.client_id) {
         throw new InvalidGrantError('Invalid or expired authorization code');
     }
     return entry;
@@ -85,7 +88,7 @@ export const createOAuthProvider = (): OAuthServerProvider => ({
         }
     },
 
-    authorize: async (client: OAuthClientInformationFull, params, res: Response): Promise<void> => {
+    authorize: (client: OAuthClientInformationFull, params, res: Response): Promise<void> => {
         const loginId = randomUUID();
         store(logins, loginId, {
             clientId: client.client_id,
@@ -128,36 +131,36 @@ export const createOAuthProvider = (): OAuthServerProvider => ({
         res.set('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'");
         res.set('Cache-Control', 'no-store');
         res.type('html').send(html);
+        return Promise.resolve();
     },
 
-    challengeForAuthorizationCode: async (client: OAuthClientInformationFull, authorizationCode: string): Promise<string> => {
-        return codeFor(client, authorizationCode).codeChallenge;
-    },
+    challengeForAuthorizationCode: (client, authorizationCode): Promise<string> =>
+        Promise.resolve(codeFor(client, authorizationCode).codeChallenge),
 
-    exchangeAuthorizationCode: async (
-        client: OAuthClientInformationFull,
-        authorizationCode: string,
-        _codeVerifier?: string,
-        redirectUri?: string
+    exchangeAuthorizationCode: (
+        client,
+        authorizationCode,
+        _codeVerifier,
+        redirectUri
     ): Promise<OAuthTokens> => {
         const entry = codeFor(client, authorizationCode);
         codes.delete(authorizationCode);
         if (redirectUri !== undefined && redirectUri !== entry.redirectUri) {
             throw new InvalidGrantError('redirect_uri does not match the authorization request');
         }
-        return {access_token: authToken(), token_type: 'bearer'};
+        return Promise.resolve({access_token: authToken(), token_type: 'bearer'});
     },
 
-    // No refresh token is ever issued, so none can be valid. Registration is open to anyone: answering here with a
-    // token would hand the access token to the whole internet.
-    exchangeRefreshToken: async (): Promise<OAuthTokens> => {
+    // No refresh token is ever issued, so none can be valid. Registration is open to anyone:
+    // answering here with a token would hand the access token to the whole internet.
+    exchangeRefreshToken: (): Promise<OAuthTokens> => {
         throw new InvalidGrantError('Refresh tokens are not supported');
     },
 
-    verifyAccessToken: async (token: string): Promise<AuthInfo> => {
+    verifyAccessToken: (token: string): Promise<AuthInfo> => {
         if (!isAccessToken(token)) {
             throw new InvalidTokenError('Invalid access token');
         }
-        return {token, clientId: 'arr-mcp', scopes: []};
+        return Promise.resolve({token, clientId: 'arr-mcp', scopes: []});
     }
 });
