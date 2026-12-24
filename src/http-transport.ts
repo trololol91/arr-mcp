@@ -44,7 +44,9 @@ export const createApp = (issuerUrl: URL, apps: AppStore): Express => {
         else res.status(503).json({error: 'Temporarily unavailable, see the log'});
     });
 
-    app.use(mcpAuthRouter({provider: oauthProvider, issuerUrl}));
+    // The address that apps connect to: a strict app refuses details that name another one.
+    const resourceServerUrl = new URL('/mcp', issuerUrl);
+    app.use(mcpAuthRouter({provider: oauthProvider, issuerUrl, resourceServerUrl}));
 
     // Only failed logins count, per client address.
     const loginLimit = rateLimit({
@@ -88,7 +90,7 @@ export const createApp = (issuerUrl: URL, apps: AppStore): Express => {
     }, requireBearerAuth({
         verifier: oauthProvider,
         // Tells an app without a valid token where to sign in or refresh.
-        resourceMetadataUrl: getOAuthProtectedResourceMetadataUrl(issuerUrl)
+        resourceMetadataUrl: getOAuthProtectedResourceMetadataUrl(resourceServerUrl)
     }), (req, res, next) => {
         if (req.method !== 'POST') {
             res.status(405).set('Allow', 'POST').json({error: 'Method Not Allowed'});

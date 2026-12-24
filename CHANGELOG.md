@@ -11,7 +11,10 @@ renames that heading to the version and starts a new one. Put what someone must 
 Every app has to sign in once more. In this order:
 
 1. Add a volume for `/data`, as in `docker-compose.example.yml`. Without it, apps have to sign in again each time the
-   container is replaced. A folder mounted from the host must belong to user 1001.
+   container is replaced. The server doesn't start unless its user can write to `/data`:
+   - a folder mounted from the host must belong to user 1001
+   - with a `user:` of your own, mount a folder that belongs to that user
+   - with `read_only: true`, the volume is required
 2. Replace `MCP_AUTH_TOKEN` (`openssl rand -hex 32`): the apps connected so far still hold the old one.
 3. Update, and sign in again with each app. If an app doesn't ask for it, remove the connector and add it again.
 

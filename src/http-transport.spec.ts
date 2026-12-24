@@ -265,6 +265,18 @@ describe('tokens', () => {
         expect((await mcp(list, {token: back.access_token})).status).toBe(200);
     });
 
+    it('leave the registration to the store once the app is signed in', async () => {
+        const client = await register();
+        const fromStore = vi.spyOn(apps, 'client');
+        const code = await login(client);
+        const one = await granted(await exchange(client, code));
+        expect(fromStore).not.toHaveBeenCalled();
+        await granted(await refresh(client, one.refresh_token));
+        expect(fromStore).toHaveBeenCalledWith(client);
+        await granted(await exchange(client, await login(client)));
+        expect(apps.list()).toHaveLength(1);
+    });
+
     it('need no app secret, whatever the app asked for', async () => {
         const res = await fetch(`${base}/register`, {
             method: 'POST',
@@ -410,11 +422,13 @@ describe('/mcp', () => {
             for (const res of all) {
                 expect(res.status).toBe(401);
                 expect(res.headers.get('www-authenticate'))
-                    .toContain('resource_metadata="http://localhost/.well-known/oauth-protected-resource"');
+                    .toContain('resource_metadata="http://localhost/.well-known/oauth-protected-resource/mcp"');
             }
         }
-        const metadata = await fetch(`${base}/.well-known/oauth-protected-resource`);
-        expect(await metadata.json()).toMatchObject({authorization_servers: ['http://localhost/']});
+        const metadata = await fetch(`${base}/.well-known/oauth-protected-resource/mcp`);
+        expect(await metadata.json()).toMatchObject({
+            resource: 'http://localhost/mcp', authorization_servers: ['http://localhost/']
+        });
     });
 
     it('refuses a request that is too large', async () => {

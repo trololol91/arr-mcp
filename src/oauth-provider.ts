@@ -179,6 +179,7 @@ export const createOAuthProvider = (apps: AppStore): OAuthServerProvider => ({
         // If this can't be saved, the code stays valid, so the app can try again.
         const tokens = attempt(() => apps.connect(client, entry.redirectUri));
         codes.delete(authorizationCode);
+        clients.delete(client.client_id);   // the store has it now, with its own limits
         return Promise.resolve(answer(tokens));
     },
 

@@ -8,7 +8,7 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {openConnectionStore, StoreUnavailableError} from './connection-store.js';
 import type {ConnectionStore, Registration, Tokens} from './connection-store.js';
 
-const disk = vi.hoisted(() => ({broken: undefined as 'file' | 'folder' | undefined}));
+const disk = vi.hoisted(() => ({broken: undefined as 'file' | 'folder' | 'permission' | undefined}));
 
 // Not with permissions: those don't stop root.
 vi.mock('node:fs', async (original) => {
@@ -18,7 +18,11 @@ vi.mock('node:fs', async (original) => {
         if (disk.broken === kind) throw new Error('made-up disk error');
         fs.fsyncSync(fd);
     };
-    return {...fs, fsyncSync};
+    const readFileSync = (path: string, encoding: 'utf-8'): string => {
+        if (disk.broken === 'permission') throw Object.assign(new Error('no access'), {code: 'EACCES'});
+        return fs.readFileSync(path, encoding);
+    };
+    return {...fs, fsyncSync, readFileSync};
 });
 
 const SECOND = 1000;
@@ -318,6 +322,11 @@ describe('the file', () => {
 
     it('stops the start when its folder can\'t be written', () => {
         breakDisk();
+        expect(() => start()).toThrow('Can\'t write to');
+    });
+
+    it('doesn\'t call the file damaged when it may not be opened', () => {
+        disk.broken = 'permission';
         expect(() => start()).toThrow('Can\'t write to');
     });
 
