@@ -81,7 +81,13 @@ there are no app secrets to store. PKCE and the changing refresh tokens protect 
   - If the two write at exactly the same moment, the newer one can be the one that stops. The log then says so.
   - There is no lock file that could stay behind after a crash.
 - **Registrations** are saved only once a sign-in is finished, so strangers can't fill the file or push out a connected app.
-- **Problems:** if the file is damaged or the folder isn't writable, the server stops with a clear message.
+- **Problems at the start:** if the file is damaged or the folder isn't writable, the server stops with a clear message.
+- **Problems while running,** such as a full disk. The server doesn't exit.
+  - If a change can't be saved, that request gets an error, no token is given out, and the change isn't kept in memory.
+  - Disconnecting is the exception, also for `/revoke` and a stolen refresh token: the app is blocked at once, the answer
+    says that it wasn't saved, and the next write that works saves it. Only a restart before that brings the app back.
+  - If only the "last used" date can't be saved, that is logged and the request goes on.
+  - If the file is missing or unreadable, the server answers `503` until it can be read again, and doesn't make a new one.
 - **Backups:** restoring an old copy of the file can bring back an app that was disconnected since. Stop the
   server before restoring, and check the list afterwards.
 
@@ -111,7 +117,9 @@ docker compose exec arr-mcp node dist/connections.js disconnect --all
 ```
 
 - The command talks to the running server through a socket file inside the container. Nothing new is reachable from the
-  network, and only the server writes the file. A socket file left over from a crash is removed at the start.
+  network, and only the server writes the file. The socket is in a folder of its own that
+  only the server's user can open, never in `DATA_DIR`, which another server could share. One left over from a crash is
+  removed at the start.
 - On a server that no longer owns the file, the command fails with a clear error.
 - It works from the next request on. A call that is already running finishes.
 - Apps choose their own names, so the list also shows the return address, and removes control characters.
@@ -140,7 +148,11 @@ docker compose exec arr-mcp node dist/connections.js disconnect --all
   - a lost refresh answer and two refreshes at once give the same pair, also what happens to them after a restart
   - another app's refresh token, disconnecting one of two apps, a replaced `MCP_AUTH_TOKEN`
   - signing in again with the same `client_id`, both while connected and after a disconnect
-  - a damaged file, a failed write, a leftover socket file
+  - a damaged file and a folder that isn't writable at the start: the server stops
+  - a failed write at a sign-in, a refresh and a first use: an error, no token, and nothing changed
+  - a failed write at a disconnect: the app is blocked, the command reports it, and the next write saves it
+  - a file that goes missing while running: `503`, and normal answers once it is back
+  - the socket: only the server's user can open its folder, it isn't in `DATA_DIR`, and a leftover one is removed
   - the new pair is used, the server restarts straight away, and the old refresh token comes back after 60 seconds: the
     connection is removed
   - a second server started on the same file: the first one answers `503`, changes nothing, and its command fails
