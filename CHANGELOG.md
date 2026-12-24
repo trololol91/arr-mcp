@@ -6,6 +6,8 @@ renames that heading to the version and starts a new one. Put what someone must 
 
 ## Unreleased
 
+## 0.2.0
+
 ### Upgrade notes
 
 Every app has to sign in once more. In this order:
@@ -14,7 +16,7 @@ Every app has to sign in once more. In this order:
    container is replaced. The server doesn't start unless its user can write to `/data`:
    - a folder mounted from the host must belong to user 1001
    - with a `user:` of your own, mount a folder that belongs to that user
-   - with `read_only: true`, the volume is required
+   - with `read_only: true`, the volume is required, and `tmpfs: /tmp` for the command that disconnects apps
 2. Replace `MCP_AUTH_TOKEN` (`openssl rand -hex 32`): the apps connected so far still hold the old one.
 3. Update, and sign in again with each app. If an app doesn't ask for it, remove the connector and add it again.
 
