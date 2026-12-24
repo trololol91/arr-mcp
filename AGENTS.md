@@ -38,7 +38,7 @@ docs/ARCHITECTURE.md (layout, sign-in, notes per service) first.
 
 ## Agent accounts
 
-- Coding agent: `<agent-app>[bot]`. AI reviewer: `<reviewer-app>[bot]`. Do not rename them: reviews are recognised by
+- Coding agent: `tali-builds[bot]`. AI reviewer: `<reviewer-app>[bot]`. Do not rename them: reviews are recognised by
   login.
 
 ## Pull requests
