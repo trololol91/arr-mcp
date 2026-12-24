@@ -3,7 +3,7 @@ import {
     chmodSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync, symlinkSync,
     writeFileSync
 } from 'node:fs';
-import {createServer} from 'node:http';
+import {createServer, request} from 'node:http';
 import type {Server} from 'node:http';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
@@ -74,8 +74,9 @@ describe('the command', () => {
         const {code, out} = await run('list');
         const lines = out.split('\n');
         expect([code, lines.length]).toEqual([0, 3]);
-        expect(lines[1]).toMatch(/^[0-9a-f]{8}( {2}\d{4}-\d\d-\d\d \d\d:\d\d UTC){2} {2}App one /);
-        expect(lines[1]).toMatch(/ https:\/\/client\.test\/callback$/);
+        expect(lines[1]).toMatch(/^[0-9a-f]{8}( {2}\d{4}-\d\d-\d\d \d\d:\d\d UTC){2} {2}https/);
+        expect(lines[1]).toContain('  https://client.test/callback  ');
+        expect(lines[1]).toMatch(/ "App one"$/);
     });
 
     it('disconnects one app, from the next request on', async () => {
@@ -111,15 +112,33 @@ describe('the command', () => {
         expect(store.verify(access)).toBeDefined();
     });
 
-    it('shows what an app chose without control characters or a false host', async () => {
-        connect('one', 'Good\u001b[2J\nid  app\u202e\u2028\u0007', 'https://good.test@evil.test/a?b=c');
-        connect('two', 'x'.repeat(1000), 'app.test:/callback');
-        connect('three', '\u200b');
-        const lines = (await run('list')).out.split('\n');
-        expect(lines).toHaveLength(4);
-        expect(lines[1]).toMatch(/ {2}Good\[2Jid {2}app +https:\/\/evil\.test\/a$/);
-        expect(lines[2]).toMatch(/ {2}x{59}… {2}app\.test:\/\/\/callback$/);
-        expect(lines[3]).toMatch(/ {2}- +https/);
+    it('shows what an app chose without control characters or a false column', async () => {
+        connect('one', 'Good\u001b[2J\nid\u202e\u2028\u0007');
+        connect('two', 'Fake  https://good.test/callback', 'https://evil.test/callback');
+        connect('three', 'x'.repeat(1000));
+        connect('four', '\u200b');
+        connect('five', 'a" \t "b');
+        const names = (await run('list')).out.split('\n').slice(1).map((line) => line.split(/ {2,}/));
+        expect(names.map((columns) => columns.length)).toEqual([5, 5, 5, 5, 5]);
+        expect(names.map((columns) => columns[4])).toEqual([
+            '"Good[2Jid"', '"Fake https://good.test/callback"', `"${'x'.repeat(59)}…"`, '""', '"a\\" \\"b"'
+        ]);
+        expect(names[1]?.[3]).toBe('https://evil.test/callback');
+    });
+
+    it('shows the return address as it is, but never a false host', async () => {
+        const long = `${'good.test.'.repeat(20)}evil.test`;
+        const shown = {
+            'https://good.test:pw@evil.test/a?b=c#d': 'https://evil.test/a',
+            'app.test:/callback': 'app.test:/callback',
+            'foo:good.test/x': 'foo:good.test/x',
+            'foo:/.//good.test/x': 'foo:/.//good.test/x',
+            [`https://${long}/x`]: `https://…${long.slice(-79)}/x`,
+            [`https://evil.test/${'x'.repeat(500)}`]: `https://evil.test/${'x'.repeat(101)}…`
+        };
+        Object.keys(shown).forEach((address, i) => connect(`app${i}`, 'x', address));
+        const lines = (await run('list')).out.split('\n').slice(1);
+        expect(lines.map((line) => line.split(/ {2,}/)[3])).toEqual(Object.values(shown));
     });
 
     it('says when a disconnect is not saved yet, also when asked again', async () => {
@@ -178,17 +197,34 @@ describe('the socket', () => {
         expect((await run('list')).code).toBe(0);
     });
 
-    it('is not made in a folder that others can open', async () => {
+    it('is not made, and not used, in a folder that others can open', async () => {
         await stop();
         chmodSync(folder, 0o755);
         await expect(startControl(store)).rejects.toThrow('only this user');
+        expect((await run('list')).err).toContain('only this user');
         rmSync(folder, {recursive: true});
         mkdirSync(join(dir, 'elsewhere'), {mode: 0o700});
         symlinkSync(join(dir, 'elsewhere'), folder);
         await expect(startControl(store)).rejects.toThrow('only this user');
+        expect((await run('list')).err).toContain('only this user');
     });
 
-    it('refuses anything else, and says nothing about internals', async () => {
+    it('refuses anything that is not a command', async () => {
+        const {access} = connect('one');
+        const send = (method: string, path: string): Promise<number | undefined> =>
+            new Promise((resolve, reject) => {
+                request({socketPath: join(folder, 'control.sock'), method, path}, (res) => {
+                    res.resume();
+                    resolve(res.statusCode);
+                }).on('error', reject).end();
+            });
+        for (const [method, path] of [['POST', '/'], ['GET', '/x'], ['PUT', '/x']] as const) {
+            expect(await send(method, path)).toBe(400);
+        }
+        expect(store.verify(access)).toBeDefined();
+    });
+
+    it('says nothing about internals when a command fails', async () => {
         const broken = {
             list: () => { throw new Error('internal detail'); },
             disconnect: () => ({found: false, saved: true}),

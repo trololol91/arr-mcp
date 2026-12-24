@@ -13,6 +13,7 @@ import type {ConnectedApp, ConnectionStore, Registration} from './connection-sto
 
 const TIMEOUT = 10_000;
 const MAX_NAME = 60;
+const MAX_HOST = 80;
 const MAX_ADDRESS = 120;
 
 const USAGE = `Usage:
@@ -26,9 +27,8 @@ const socket = (): string => join(folder(), 'control.sock');
 
 interface Ended {count: number; saved: boolean}
 
-/** Makes the folder, or checks that nobody else can reach what is in it. */
-const ownFolder = (): void => {
-    mkdirSync(folder(), {recursive: true, mode: 0o700});
+/** Refuses a folder that somebody else made or can reach, for example before the server started. */
+const checkFolder = (): void => {
     const stat = lstatSync(folder());
     if (!stat.isDirectory() || stat.uid !== process.getuid?.() || (stat.mode & 0o077) !== 0) {
         throw new Error(`${folder()} must be a folder that only this user can open`);
@@ -47,7 +47,8 @@ const answer = (apps: Apps, method = '', id = ''): ConnectedApp[] | Ended | unde
 
 /** Listens for the command. Call it once the server has its port: it replaces a leftover socket. */
 export const startControl = async (apps: Apps): Promise<Server> => {
-    ownFolder();
+    mkdirSync(folder(), {recursive: true, mode: 0o700});
+    checkFolder();
     rmSync(socket(), {force: true});
     const server = createServer((req, res) => {
         const reply = (status: number, body: object): void => {
@@ -72,6 +73,15 @@ export const startControl = async (apps: Apps): Promise<Server> => {
     return server;
 };
 
+const explain = (err: unknown): Error => {
+    const {code} = err as NodeJS.ErrnoException;
+    if (code === 'ENOENT' || code === 'ECONNREFUSED') {
+        return new Error('No server found. Run this where the server runs, as the same user and with '
+            + 'the same MCP_PORT. If it does run, its log says why the command doesn\'t work.');
+    }
+    return err instanceof Error ? err : new Error(String(err));
+};
+
 const ask = (method: string, id = ''): Promise<unknown> => new Promise((resolve, reject) => {
     const req = request({
         socketPath: socket(), method, path: `/${encodeURIComponent(id)}`, timeout: TIMEOUT
@@ -91,27 +101,30 @@ const ask = (method: string, id = ''): Promise<unknown> => new Promise((resolve,
         });
     });
     req.on('timeout', () => { req.destroy(new Error('The server doesn\'t answer')); });
-    req.on('error', (err: NodeJS.ErrnoException) => {
-        const absent = err.code === 'ENOENT' || err.code === 'ECONNREFUSED';
-        reject(absent
-            ? new Error('No server found. Run this where the server runs, as the same user and with '
-                + 'the same MCP_PORT. If it does run, its log says why the command doesn\'t work.')
-            : err);
-    });
+    req.on('error', reject);
     req.end();
 });
 
 /** An app chooses this text: nothing in it may move the cursor, hide or reorder other text. */
 const clean = (text: string, max: number): string => {
-    const visible = [...text.replace(/[\p{C}\p{Zl}\p{Zp}]/gu, '').trim()];
+    // One space at most: two separate the columns, so more could fake one.
+    const line = text.replace(/[\p{C}\p{Zl}\p{Zp}]/gu, '').replace(/\s+/g, ' ').trim();
+    const visible = [...line];
     return visible.length > max ? `${visible.slice(0, max - 1).join('')}…` : visible.join('');
 };
 
-/** Without a user name in front of the host, which could look like the host itself. */
+/**
+ * Without a user name in front of the host, which could look like the host itself. The end of a
+ * long host always stays: it shows whose it is.
+ */
 const address = (redirectUri: string): string => {
     if (!URL.canParse(redirectUri)) return clean(redirectUri, MAX_ADDRESS);
-    const {protocol, host, pathname} = new URL(redirectUri);
-    return clean(`${protocol}//${host}${pathname}`, MAX_ADDRESS);
+    const url = new URL(redirectUri);
+    url.username = url.password = url.search = url.hash = '';
+    const {href, host, protocol} = url;
+    if (host.length <= MAX_HOST) return clean(href, MAX_ADDRESS);
+    const path = href.slice(`${protocol}//${host}`.length);
+    return clean(`${protocol}//…${host.slice(1 - MAX_HOST)}${path}`, MAX_ADDRESS);
 };
 
 const date = (time: number): string =>
@@ -119,10 +132,10 @@ const date = (time: number): string =>
 
 const table = (apps: ConnectedApp[]): string => {
     const rows = [
-        ['ID', 'SIGNED IN', 'LAST USED', 'NAME (chosen by the app)', 'RETURN ADDRESS'],
+        ['ID', 'SIGNED IN', 'LAST USED', 'RETURN ADDRESS', 'NAME (chosen by the app)'],
         ...apps.map((app) => [
             app.id, date(app.signedInAt), date(app.lastUsedAt),
-            clean(app.name, MAX_NAME) || '-', address(app.redirectUri)
+            address(app.redirectUri), JSON.stringify(clean(app.name, MAX_NAME))
         ])
     ];
     const width = (column: number): number =>
@@ -144,6 +157,7 @@ export const runCommand = async (
         return 2;
     }
     try {
+        checkFolder();
         if (list) {
             const apps = await ask('GET') as ConnectedApp[];
             out(apps.length > 0 ? table(apps) : 'No app is connected.');
@@ -160,7 +174,7 @@ export const runCommand = async (
         }
         return saved && (all || count > 0) ? 0 : 1;
     } catch (err) {
-        fail(err instanceof Error ? err.message : String(err));
+        fail(explain(err).message);
         return 1;
     }
 };
