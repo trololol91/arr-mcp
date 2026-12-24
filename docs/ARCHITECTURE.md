@@ -9,7 +9,7 @@ on to the services' own APIs. It stores nothing on disk.
 src/
   index.ts              Entry point — validates env, starts HTTP server
   server.ts             MCP server (McpServer), tool registry, UI tool registration
-  http-transport.ts     Express server, OAuth 2.1 (mcpAuthRouter), /mcp sessions
+  http-transport.ts     Express server, OAuth 2.1 (mcpAuthRouter), /mcp
   oauth-provider.ts     OAuthServerProvider — in-memory clients, logins and codes, login page
   *.spec.ts             Unit tests, next to each module
   testing/              Test helpers: fake fetch, environment, tool runner
@@ -78,7 +78,7 @@ Regular tools are registered via `server.registerTool()` and appear in `ALL_TOOL
 4. Add a test: a line in `src/tools/requests.spec.ts` for a tool that makes one request, otherwise its own.
 5. Update the counts above and in README.md.
 
-## Sign-in and sessions
+## Sign-in and requests
 
 Claude.ai authenticates via OAuth 2.1 authorization code + PKCE:
 1. Claude.ai registers at `POST /register`
@@ -91,9 +91,10 @@ Claude.ai authenticates via OAuth 2.1 authorization code + PKCE:
 Anyone can register a client: registration only names an app, it proves nothing. So no answer may contain the token unless
 that login was finished with it. No refresh tokens exist, and every refresh request is refused.
 
-The session ID is **deterministic**: `sha256(token).slice(0,36)`. The same token always gives the same session ID, so
-Claude.ai reconnects to the same session after a restart without signing in again. The price: all clients with the token
-share one session, and two of them working at the same moment can receive each other's answers.
+There are no sessions. Every request to `/mcp` gets its own MCP server object and transport, which are thrown away after the
+answer. So an answer can only go to the request that asked for it, however many apps work at the same moment, and a restart
+leaves nothing behind that an app could miss. The server never sends anything on its own, so `GET` and `DELETE` on `/mcp`
+answer 405. A session ID that an app kept from an earlier version is ignored.
 
 ## Key implementation notes
 

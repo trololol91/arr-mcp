@@ -8,9 +8,7 @@ export default defineConfig({
     testDir: '.',
     outputDir: '../test-results',
     globalSetup: './setup.ts',
-    // One at a time: clients with the same token share one session, so parallel clients could get
-    // each other's answers.
-    workers: 1,
+    fullyParallel: true,
     forbidOnly: ci,
     retries: ci ? 1 : 0,
     timeout: 30_000,
