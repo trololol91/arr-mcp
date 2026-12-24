@@ -30,6 +30,14 @@ For issue #6. Not built yet: this page describes the plan. When it is done, `ARC
 **Connection.** Each finished sign-in creates one, with its own ID, app name, return address, dates and tokens. An app that
 reaches the server through one backend from several devices shows as one connection.
 
+**Signing in again.** A new sign-in with the same `client_id` replaces the earlier connection of that app, and its old tokens
+stop working. A connector that was removed and added again usually registers as a new app, so its old connection stays until
+it is disconnected or expires. The list shows the sign-in and last-used dates to tell them apart.
+
+**After a connection ends** (disconnected, expired or removed as stolen), the app's registration is kept for 90 days, for at
+most 100 such apps, oldest dropped first. The app then gets `invalid_grant` and can sign in again with the same `client_id`.
+Once the registration is gone too, the connector has to be removed and added again.
+
 **Lifetimes.** Every request checks the stored list, so disconnecting works at once whatever the lifetime. A shorter one
 would mainly add refreshes, and [some users report](https://github.com/anthropics/claude-ai-mcp/issues/228) that these
 don't always happen. An app that isn't used for 90 days signs in again.
@@ -39,7 +47,13 @@ don't always happen. An app that isn't used for 90 days signs in again.
 
 - The old refresh token works until 60 seconds after the new pair is first used. A lost answer, or two refreshes at the
   same moment, therefore don't sign the app out.
-- If it is used after that, it counts as stolen: the connection is removed and the answer is `invalid_grant`.
+- Repeating a refresh in that time gives the same new pair again, never a second one, so a connection has one chain of
+  tokens. For this the server keeps the new pair in memory, not in the file. After a restart it can't repeat the pair: if
+  the pair was never used, a new one replaces it; if it was used, the answer is `invalid_grant` and the connection stays.
+- If the old refresh token is used after the 60 seconds, it counts as stolen: the connection is removed and the answer is
+  `invalid_grant`. Hashes of old refresh tokens are kept until those tokens would have expired, so this is noticed for the
+  full 90 days.
+- The previous access token works until its own expiry, unless the connection ends.
 
 **Expired or unknown tokens** always get `401`, with the `WWW-Authenticate` header that points to the sign-in details. An app
 needs this answer to know that it must refresh or sign in.
@@ -49,12 +63,16 @@ there are no app secrets to store. PKCE and the changing refresh tokens protect 
 
 ## Storage
 
-- **File:** `connections.json` in `DATA_DIR` (default `/data`), readable only by the server's user. The image creates the
-  folder, and the compose example gets a named volume.
+- **File:** `connections.json` in `DATA_DIR`, readable only by the server's user. The default is `./data`, which git ignores.
+  The image sets `/data` and creates that folder, and the compose example gets a named volume.
 - **Hashes:** HMAC-SHA256 of the token, with `MCP_AUTH_TOKEN` as the key. Replacing `MCP_AUTH_TOKEN` therefore still signs
   every app out, as `SECURITY.md` promises. The old entries stay in the list until they expire or are disconnected.
 - **Writing:** to a temporary file, then renamed. A token is sent only after it is saved. "Last used" is saved at most once
   an hour.
+- **One server per file:** the file has a revision number, which goes up at every start and every write. Before writing, the
+  server reads it again. If it isn't the number this server wrote last, another server uses the file, and this one stops with
+  a clear message and writes nothing. So when a container is replaced, the newer one wins. There is no lock file that could
+  stay behind after a crash.
 - **Registrations** are saved only once a sign-in is finished, so strangers can't fill the file or push out a connected app.
 - **Problems:** if the file is damaged or the folder isn't writable, the server stops with a clear message.
 - **Backups:** restoring an old copy of the file can bring back an app that was disconnected since. Check the list after it.
@@ -85,7 +103,7 @@ docker compose exec arr-mcp node dist/connections.js disconnect --all
 ```
 
 - The command talks to the running server through a socket file inside the container. Nothing new is reachable from the
-  network, and only one process writes the file.
+  network, and only the server writes the file. A socket file left over from a crash is removed at the start.
 - It works from the next request on. A call that is already running finishes.
 - Apps choose their own names, so the list also shows the return address, and removes control characters.
 - Apps can also give up their own token, through the standard `/revoke` address.
@@ -97,7 +115,7 @@ docker compose exec arr-mcp node dist/connections.js disconnect --all
 - Every app signs in once more. If an app doesn't ask for it, remove the connector and add it again.
 - Scripts that send `MCP_AUTH_TOKEN` directly stop working.
 - The upgrade notes say, in this order: add the volume, replace `MCP_AUTH_TOKEN` (the apps connected before still hold it),
-  update, sign in again.
+  update, sign in again. They also say that a folder mounted from the host must belong to the user of the image (1001).
 
 ## Restarts
 
@@ -108,18 +126,22 @@ docker compose exec arr-mcp node dist/connections.js disconnect --all
 ## Tests
 
 - **Unit**
-  - expiry, refresh, a lost refresh answer, two refreshes at once, reuse of an old refresh token
+  - expiry, refresh, reuse of an old refresh token
+  - a lost refresh answer and two refreshes at once give the same pair, also what happens to them after a restart
   - another app's refresh token, disconnecting one of two apps, a replaced `MCP_AUTH_TOKEN`
-  - a damaged file, a failed write, a second server started on the same file
+  - signing in again with the same `client_id`, both while connected and after a disconnect
+  - a damaged file, a failed write, a leftover socket file
+  - a second server started on the same file: the first one stops at its next write and changes nothing
   - no answer or stored file contains `MCP_AUTH_TOKEN`, and the file contains no usable token
-- **End to end:** two apps working at once, disconnecting one, replacing the container with the same volume. The suite runs
-  in parallel again.
+- **End to end:** two apps working at once (kept as a test from number 2 on), disconnecting one, replacing the container with
+  the same volume. The suite runs in parallel again.
 - **By hand, before the release:** connect Claude, restart, let it refresh after 24 hours, disconnect it. Only this shows how
   a real app behaves.
 
 ## Rollback
 
-Go back to the previous image. It ignores the file, and every app signs in again. This also brings back the shared token.
+Go back to the previous image. It ignores the file, and every app signs in again. If an app doesn't ask for it, remove the
+connector and add it again. This also brings back the shared token.
 The volume can stay: after a later update, connections in it that haven't expired work again if `MCP_AUTH_TOKEN` is the same.
 
 ## Main alternative
@@ -141,9 +163,14 @@ stolen refresh token needs a stored list anyway. That means the same volume, plu
 | # | Change | Risk |
 |---|---|---|
 | 1 | This design | low |
-| 2 | `/mcp` without sessions, end-to-end suite in parallel | high |
+| 2 | `/mcp` without sessions, end-to-end test with two apps at once, suite in parallel | high |
 | 3 | The connection store and its tests, not used yet | medium |
-| 4 | Sign-in gives out app tokens, refresh, volume, upgrade notes | high |
+| 4 | Sign-in gives out app tokens, refresh, volume, upgrade notes, and the documentation below | high |
 | 5 | List and disconnect command, `/revoke` | high |
+
+Number 4 also updates what is no longer true: `ARCHITECTURE.md` (nothing on disk, no refresh tokens, sessions), `SECURITY.md`,
+the settings in `README.md` (`DATA_DIR`), and the rule in `AGENTS.md` about answering with the access token. The new rule: no
+answer ever contains `MCP_AUTH_TOKEN`, and an app's tokens go only to that app, after its own sign-in or refresh. The owner
+approves that wording explicitly.
 
 The release with this change comes after number 5, so that nobody has to sign in twice.
