@@ -1,12 +1,13 @@
 import {Client} from '@modelcontextprotocol/sdk/client/index.js';
 import {InMemoryTransport} from '@modelcontextprotocol/sdk/inMemory.js';
+import {readFileSync} from 'node:fs';
 import {beforeEach, describe, expect, it, vi} from 'vitest';
 
 import {ALL_TOOLS, createMcpServer, TOOL_COUNT} from './server.js';
 import {fakeFetch} from './testing/fetch.js';
 
 // The UI pages are build output; the end-to-end tests cover the real ones.
-vi.mock('node:fs', () => ({readFileSync: (path: string) => `page ${path.split('/').at(-2)}`}));
+vi.mock('node:fs', () => ({readFileSync: vi.fn((path: string) => `page ${path.split('/').at(-2)}`)}));
 
 let client: Client;
 beforeEach(async () => {
@@ -48,6 +49,15 @@ describe('tools', () => {
 });
 
 describe('UI tools', () => {
+    it('reads the pages from disk once, however many servers are built', async () => {
+        vi.mocked(readFileSync).mockClear();
+        vi.resetModules();
+        const fresh = await import('./server.js');
+        fresh.createMcpServer();
+        fresh.createMcpServer();
+        expect(readFileSync).toHaveBeenCalledTimes(4);
+    });
+
     it.each([['sonarr', {episodeId: 1}], ['radarr', {movieId: 1}]])('%s releases are short and leave out rejected ones', async (app, args) => {
         const release = {title: 'T', quality: {quality: {name: 'HD'}}, size: 1, seeders: 2, releaseGroup: 'G', indexer: 'I', guid: 'g', indexerId: 3, protocol: 'torrent'};
         fakeFetch({'GET /api/v3/release': [release, {guid: 'h'}, {guid: 'i', rejected: true}]});
