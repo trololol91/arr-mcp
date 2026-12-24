@@ -8,13 +8,18 @@
         "node": ">=24"
     },
     "scripts": {
-        "build": "npm run build:ui && tsc",
+        "build": "npm run build:ui && tsc -p tsconfig.build.json",
         "build:ui": "node --import tsx/esm scripts/build-ui.ts",
-        "typecheck": "tsc --noEmit",
         "dev": "node --env-file=.env --import tsx/esm src/index.ts",
         "start": "node dist/index.js",
-        "lint": "eslint \"src/**/*.ts\" --fix",
-        "lint:check": "eslint \"src/**/*.ts\""
+        "typecheck": "tsc --noEmit && tsc -p ui/tsconfig.json",
+        "lint": "eslint .",
+        "lint:fix": "eslint . --fix",
+        "test": "vitest run",
+        "test:watch": "vitest",
+        "test:coverage": "vitest run --coverage",
+        "check": "npm run typecheck && npm run lint && npm run test:coverage",
+        "prepare": "husky || true"
     },
     "dependencies": {
         "@modelcontextprotocol/ext-apps": "1.7.5",

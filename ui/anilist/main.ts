@@ -33,42 +33,42 @@ let currentSort = 'score-desc';
 
 type SortKey = 'score-desc' | 'score-asc' | 'title' | 'ep-desc';
 
-function sortItems(items: AnilistItem[]): AnilistItem[] {
+const sortItems = (items: AnilistItem[]): AnilistItem[] => {
     return [...items].sort((a, b) => {
         switch (currentSort as SortKey) {
             case 'score-asc': return (a.sc ?? -1) - (b.sc ?? -1);
-            case 'title': return (a.en || a.ro).localeCompare(b.en || b.ro);
+            case 'title': return (a.en ?? a.ro).localeCompare(b.en ?? b.ro);
             case 'ep-desc': return (b.ep ?? -1) - (a.ep ?? -1);
             default: return (b.sc ?? -1) - (a.sc ?? -1); // score-desc
         }
     });
-}
+};
 
-function escHtml(s: string): string {
+const escHtml = (s: string): string => {
     return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-}
+};
 
-function scoreBadge(sc: number | null): string {
+const scoreBadge = (sc: number | null): string => {
     if (!sc) return '';
     const cls = sc >= 75 ? 'score' : sc >= 60 ? 'score score-mid' : 'score score-low';
     return `<span class="${cls}">${sc}</span>`;
-}
+};
 
-function statusBadge(st: string | null): string {
+const statusBadge = (st: string | null): string => {
     if (st === 'RELEASING') return '<span class="badge-releasing">Airing</span>';
     return '';
-}
+};
 
-function renderCards(items: AnilistItem[], container: HTMLElement): void {
+const renderCards = (items: AnilistItem[], container: HTMLElement): void => {
     for (const item of items) {
         const card = document.createElement('div');
         card.className = 'card';
 
         const cover = item.img
             ? `<img class="cover" src="${escHtml(item.img)}" alt="" loading="lazy">`
-            : `<div class="cover-placeholder">🎌</div>`;
+            : '<div class="cover-placeholder">🎌</div>';
 
-        const displayTitle = item.en || item.ro;
+        const displayTitle = item.en ?? item.ro;
         const subtitle = item.en ? `<div class="romaji">${escHtml(item.ro)}</div>` : '';
 
         const metaParts: string[] = [];
@@ -112,27 +112,30 @@ function renderCards(items: AnilistItem[], container: HTMLElement): void {
 
         container.appendChild(card);
     }
-}
+};
 
-async function handleExpandDescription(item: AnilistItem, btn: HTMLButtonElement): Promise<void> {
+const handleExpandDescription = async (
+    item: AnilistItem,
+    btn: HTMLButtonElement
+): Promise<void> => {
     btn.textContent = '…';
     btn.disabled = true;
     try {
         await connectionReady;
         const result = await app.callServerTool({
             name: 'anilist_get_description',
-            arguments: {id: item.id},
+            arguments: {id: item.id}
         });
-        const block = (result as {content?: Array<{text?: string}>}).content?.[0];
+        const block = (result as {content?: {text?: string}[]}).content?.[0];
         const ovEl = btn.closest('.overview')!;
         ovEl.textContent = block?.text ?? '';
     } catch {
         btn.textContent = '···';
         btn.disabled = false;
     }
-}
+};
 
-async function handleRequest(item: AnilistItem, btn: HTMLButtonElement): Promise<void> {
+const handleRequest = async (item: AnilistItem, btn: HTMLButtonElement): Promise<void> => {
     btn.disabled = true;
     btn.textContent = '…';
     try {
@@ -141,8 +144,8 @@ async function handleRequest(item: AnilistItem, btn: HTMLButtonElement): Promise
             name: 'seerr_request_by_title',
             arguments: {
                 title: item.ro,
-                ...(item.en ? {altTitle: item.en} : {}),
-            },
+                ...(item.en ? {altTitle: item.en} : {})
+            }
         });
         const actions = btn.parentElement!;
         actions.innerHTML = '<span class="req-ok">✓ Requested</span>';
@@ -155,15 +158,15 @@ async function handleRequest(item: AnilistItem, btn: HTMLButtonElement): Promise
         errSpan.textContent = msg;
         btn.parentElement!.appendChild(errSpan);
     }
-}
+};
 
-function renderAll(): void {
+const renderAll = (): void => {
     if (!grid) return;
     grid.innerHTML = '';
     renderCards(sortItems(allItems), grid);
-}
+};
 
-async function refetchWithSort(): Promise<void> {
+const refetchWithSort = async (): Promise<void> => {
     allItems = [];
     currentPage = 1;
     if (grid) grid.innerHTML = '<div style="padding:8px 0;color:var(--text2)">Loading…</div>';
@@ -177,10 +180,10 @@ async function refetchWithSort(): Promise<void> {
                 sort: currentSort,
                 ...(currentQuery ? {query: currentQuery} : {}),
                 ...(currentSeason ? {season: currentSeason} : {}),
-                ...(currentYear ? {year: currentYear} : {}),
-            },
+                ...(currentYear ? {year: currentYear} : {})
+            }
         });
-        const res = result as {content?: Array<{text?: string}>; isError?: boolean};
+        const res = result as {content?: {text?: string}[]; isError?: boolean};
         const block = res.content?.[0];
         if (res.isError) throw new Error(block?.text ?? 'Tool error');
         const data = JSON.parse(block?.text ?? '{}') as PageData;
@@ -193,9 +196,9 @@ async function refetchWithSort(): Promise<void> {
         const msg = err instanceof Error ? err.message : String(err);
         if (grid) grid.innerHTML = `<div style="color:var(--error)">Failed: ${escHtml(msg)}</div>`;
     }
-}
+};
 
-function initGrid(): void {
+const initGrid = (): void => {
     document.body.innerHTML = `
         <div id="sort-bar">
             <span class="sort-label">Sort:</span>
@@ -209,16 +212,16 @@ function initGrid(): void {
     grid = document.querySelector('.grid')!;
     document.querySelectorAll<HTMLButtonElement>('button.sort-btn').forEach((btn) => {
         btn.addEventListener('click', () => {
-            if (btn.dataset['sort'] === currentSort) return;
-            currentSort = btn.dataset['sort']!;
+            if (btn.dataset.sort === currentSort) return;
+            currentSort = btn.dataset.sort!;
             document.querySelectorAll('button.sort-btn').forEach((b) => b.classList.remove('active'));
             btn.classList.add('active');
             void refetchWithSort();
         });
     });
-}
+};
 
-function updateFooter(): void {
+const updateFooter = (): void => {
     const footer = document.getElementById('footer')!;
     if (currentType !== 'search' && hasNextPage) {
         footer.innerHTML = `<button id="load-more">Load more (page ${currentPage})</button>`;
@@ -226,9 +229,9 @@ function updateFooter(): void {
     } else {
         footer.innerHTML = '';
     }
-}
+};
 
-async function loadMore(): Promise<void> {
+const loadMore = async (): Promise<void> => {
     const btn = document.getElementById('load-more') as HTMLButtonElement;
     if (btn) { btn.disabled = true; btn.textContent = 'Loading…'; }
     try {
@@ -241,10 +244,10 @@ async function loadMore(): Promise<void> {
                 sort: currentSort,
                 ...(currentQuery ? {query: currentQuery} : {}),
                 ...(currentSeason ? {season: currentSeason} : {}),
-                ...(currentYear ? {year: currentYear} : {}),
-            },
+                ...(currentYear ? {year: currentYear} : {})
+            }
         });
-        const res = result as {content?: Array<{text?: string}>; isError?: boolean};
+        const res = result as {content?: {text?: string}[]; isError?: boolean};
         const block = res.content?.[0];
         if (res.isError) throw new Error(block?.text ?? 'Tool error');
         const data = JSON.parse(block?.text ?? '{}') as PageData;
@@ -256,16 +259,15 @@ async function loadMore(): Promise<void> {
     } catch {
         if (btn) { btn.disabled = false; btn.textContent = 'Load more'; }
     }
-}
+};
 
 const app = new App({name: 'anilist-browser', version: '1.0.0'}, {});
-let connectionReady: Promise<void>;
 
 app.ontoolinput = (params) => {
-    const args = params.arguments as Record<string, unknown> | undefined;
-    currentQuery = args?.['query'] as string | undefined;
-    currentSeason = args?.['season'] as string | undefined;
-    currentYear = args?.['year'] as number | undefined;
+    const args = params.arguments;
+    currentQuery = args?.query as string | undefined;
+    currentSeason = args?.season as string | undefined;
+    currentYear = args?.year as number | undefined;
     document.body.innerHTML = '<div id="loading">Loading…</div>';
 };
 
@@ -287,12 +289,12 @@ app.ontoolresult = (params) => {
 };
 
 if (window.matchMedia('(prefers-color-scheme: dark)').matches) {
-    document.documentElement.dataset['theme'] = 'dark';
+    document.documentElement.dataset.theme = 'dark';
 }
 
 app.onhostcontextchanged = (ctx) => {
     const theme = (ctx as {theme?: string}).theme;
-    if (theme) document.documentElement.dataset['theme'] = theme;
+    if (theme) document.documentElement.dataset.theme = theme;
 };
 
-connectionReady = app.connect(new PostMessageTransport(window.parent, window.parent));
+const connectionReady = app.connect(new PostMessageTransport(window.parent, window.parent));
