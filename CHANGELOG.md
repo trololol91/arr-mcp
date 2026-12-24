@@ -23,6 +23,8 @@ Scripts that send `MCP_AUTH_TOKEN` to `/mcp` stop working: it is only for signin
 ### Changes
 
 - Each app gets its own token, which ends after 24 hours and is refreshed by the app. `MCP_AUTH_TOKEN` is never given out.
+- One app can be disconnected without the others, with a command in the container: `README.md`, "Connected apps". Apps can
+  also end their own access, through `/revoke`.
 - Connected apps are kept in a file in `DATA_DIR`, so they stay signed in after a restart.
 - Apps that work at the same moment get only their own answers. They used to share one session.
 

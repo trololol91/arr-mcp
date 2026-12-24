@@ -11,6 +11,7 @@ import {
 import {StreamableHTTPServerTransport} from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 
 import {openConnectionStore} from './connection-store.js';
+import {startControl} from './control.js';
 import {createMcpServer, TOOL_COUNT} from './server.js';
 import {createOAuthProvider, finishLogin, isAuthToken} from './oauth-provider.js';
 import type {AppStore} from './oauth-provider.js';
@@ -130,8 +131,9 @@ export const startHttpServer = async (): Promise<Server> => {
     });
     // Only now: opening the file takes it over, so a second start that finds the port in use must
     // not get this far. No request is read before this has finished.
+    let apps: AppStore;
     try {
-        const apps: AppStore = openConnectionStore({
+        apps = openConnectionStore({
             dir: process.env.DATA_DIR ?? './data',
             key: process.env.MCP_AUTH_TOKEN ?? ''
         });
@@ -140,6 +142,13 @@ export const startHttpServer = async (): Promise<Server> => {
     } catch (err) {
         server.close();
         throw err;
+    }
+    try {
+        const control = await startControl(apps);
+        server.on('close', () => { control.close(); });
+    } catch (err) {
+        console.error('[arr-mcp] The command to list and disconnect apps doesn\'t work, the rest does:',
+            err instanceof Error ? err.message : err);
     }
     console.error(`[arr-mcp] HTTP transport listening on port ${port}`);
     return server;

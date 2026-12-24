@@ -117,6 +117,21 @@ To run it without the compose file, add `-v arr-mcp-data:/data`, so that apps st
 
 Once connected, Claude will list all 92 tools automatically. No configuration beyond env vars is needed.
 
+### Connected apps
+
+Each app that signed in is connected until you disconnect it, or until it wasn't used for 90 days.
+
+```bash
+docker compose exec arr-mcp node dist/connections.js list
+docker compose exec arr-mcp node dist/connections.js disconnect <id>
+docker compose exec arr-mcp node dist/connections.js disconnect --all
+```
+
+- A disconnected app is refused from its next request on. It can only come back with `MCP_AUTH_TOKEN`.
+- Apps choose their own names. Look at the return address and the dates too before you disconnect one.
+- An app that was removed and added again can be in the list twice. The older one can go.
+- With `read_only: true`, the command needs a writable `/tmp` (`tmpfs: /tmp`).
+
 ## Configuration
 
 See `docker-compose.example.yml` for an annotated example.

@@ -112,8 +112,8 @@ test('two apps working at the same time get only their own answers', async () =>
     }
 });
 
-test('connects an app that replaced.spec.ts uses in the next container', async () => {
-    const app = await signIn();
-    await connect(app);
-    writeFileSync('/state/app.json', JSON.stringify(app));
+test('connects two apps that replaced.spec.ts uses in the next container', async () => {
+    const apps = {stays: await signIn('stays'), leaves: await signIn('leaves')};
+    for (const app of Object.values(apps)) await connect(app);
+    writeFileSync('/state/apps.json', JSON.stringify(apps));
 });
