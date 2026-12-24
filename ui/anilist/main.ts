@@ -1,5 +1,7 @@
 import {App, PostMessageTransport} from '@modelcontextprotocol/ext-apps';
 
+import {callTool} from '../call-tool.js';
+
 interface AnilistItem {
     id: number;
     ro: string;
@@ -122,13 +124,9 @@ const handleExpandDescription = async (
     btn.disabled = true;
     try {
         await connectionReady;
-        const result = await app.callServerTool({
-            name: 'anilist_get_description',
-            arguments: {id: item.id}
-        });
-        const block = (result as {content?: {text?: string}[]}).content?.[0];
+        const description = await callTool(app, 'anilist_get_description', {id: item.id}) as string;
         const ovEl = btn.closest('.overview')!;
-        ovEl.textContent = block?.text ?? '';
+        ovEl.textContent = description;
     } catch {
         btn.textContent = '···';
         btn.disabled = false;
@@ -140,12 +138,9 @@ const handleRequest = async (item: AnilistItem, btn: HTMLButtonElement): Promise
     btn.textContent = '…';
     try {
         await connectionReady;
-        await app.callServerTool({
-            name: 'seerr_request_by_title',
-            arguments: {
-                title: item.ro,
-                ...(item.en ? {altTitle: item.en} : {})
-            }
+        await callTool(app, 'seerr_request_by_title', {
+            title: item.ro,
+            ...(item.en ? {altTitle: item.en} : {})
         });
         const actions = btn.parentElement!;
         actions.innerHTML = '<span class="req-ok">✓ Requested</span>';
@@ -166,27 +161,23 @@ const renderAll = (): void => {
     renderCards(sortItems(allItems), grid);
 };
 
+const fetchPage = async (page: number): Promise<PageData> =>
+    await callTool(app, 'anilist_ui_page', {
+        type: currentType,
+        page,
+        sort: currentSort,
+        ...(currentQuery ? {query: currentQuery} : {}),
+        ...(currentSeason ? {season: currentSeason} : {}),
+        ...(currentYear ? {year: currentYear} : {})
+    }) as PageData;
+
 const refetchWithSort = async (): Promise<void> => {
     allItems = [];
     currentPage = 1;
     if (grid) grid.innerHTML = '<div style="padding:8px 0;color:var(--text2)">Loading…</div>';
     try {
         await connectionReady;
-        const result = await app.callServerTool({
-            name: 'anilist_ui_page',
-            arguments: {
-                type: currentType,
-                page: 1,
-                sort: currentSort,
-                ...(currentQuery ? {query: currentQuery} : {}),
-                ...(currentSeason ? {season: currentSeason} : {}),
-                ...(currentYear ? {year: currentYear} : {})
-            }
-        });
-        const res = result as {content?: {text?: string}[]; isError?: boolean};
-        const block = res.content?.[0];
-        if (res.isError) throw new Error(block?.text ?? 'Tool error');
-        const data = JSON.parse(block?.text ?? '{}') as PageData;
+        const data = await fetchPage(1);
         currentPage = data.page;
         hasNextPage = data.hasNextPage;
         allItems = data.items;
@@ -236,21 +227,7 @@ const loadMore = async (): Promise<void> => {
     if (btn) { btn.disabled = true; btn.textContent = 'Loading…'; }
     try {
         await connectionReady;
-        const result = await app.callServerTool({
-            name: 'anilist_ui_page',
-            arguments: {
-                type: currentType,
-                page: currentPage + 1,
-                sort: currentSort,
-                ...(currentQuery ? {query: currentQuery} : {}),
-                ...(currentSeason ? {season: currentSeason} : {}),
-                ...(currentYear ? {year: currentYear} : {})
-            }
-        });
-        const res = result as {content?: {text?: string}[]; isError?: boolean};
-        const block = res.content?.[0];
-        if (res.isError) throw new Error(block?.text ?? 'Tool error');
-        const data = JSON.parse(block?.text ?? '{}') as PageData;
+        const data = await fetchPage(currentPage + 1);
         currentPage = data.page;
         hasNextPage = data.hasNextPage;
         allItems.push(...data.items);

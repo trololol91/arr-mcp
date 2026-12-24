@@ -1,5 +1,7 @@
 import {App, PostMessageTransport} from '@modelcontextprotocol/ext-apps';
 
+import {callTool} from '../call-tool.js';
+
 interface DiscoverItem {
     mid: number;
     mt: 'm' | 't';
@@ -116,17 +118,15 @@ const renderCards = (items: DiscoverItem[], container: HTMLElement): void => {
     }
 };
 
+const mediaArgs = (item: DiscoverItem): Record<string, unknown> =>
+    ({tmdbId: item.mid, mediaType: item.mt === 'm' ? 'movie' : 'tv'});
+
 const handleExpandOverview = async (item: DiscoverItem, btn: HTMLButtonElement): Promise<void> => {
     btn.textContent = '…';
     btn.disabled = true;
     try {
         await connectionReady;
-        const result = await app.callServerTool({
-            name: 'seerr_get_overview',
-            arguments: {tmdbId: item.mid, mediaType: item.mt === 'm' ? 'movie' : 'tv'}
-        });
-        const block = (result as {content?: {text?: string}[]}).content?.[0];
-        const overview = block?.text ?? '';
+        const overview = await callTool(app, 'seerr_get_overview', mediaArgs(item)) as string;
         const ovEl = btn.closest('.overview')!;
         ovEl.textContent = overview;
     } catch {
@@ -140,12 +140,7 @@ const handleLoadRatings = async (item: DiscoverItem, btn: HTMLButtonElement): Pr
     btn.disabled = true;
     try {
         await connectionReady;
-        const result = await app.callServerTool({
-            name: 'seerr_get_ratings',
-            arguments: {tmdbId: item.mid, mediaType: item.mt === 'm' ? 'movie' : 'tv'}
-        });
-        const block = (result as {content?: {text?: string}[]}).content?.[0];
-        const ratings = JSON.parse(block?.text ?? '{}') as Ratings;
+        const ratings = await callTool(app, 'seerr_get_ratings', mediaArgs(item)) as Ratings;
         btn.replaceWith(document.createRange().createContextualFragment(renderRatings(ratings)));
     } catch {
         btn.replaceWith(document.createRange().createContextualFragment('<span class="req-err">No ratings</span>'));
@@ -157,10 +152,7 @@ const handleRequest = async (item: DiscoverItem, btn: HTMLButtonElement): Promis
     btn.textContent = '…';
     try {
         await connectionReady;
-        await app.callServerTool({
-            name: 'seerr_request_by_tmdb',
-            arguments: {tmdbId: item.mid, mediaType: item.mt === 'm' ? 'movie' : 'tv'}
-        });
+        await callTool(app, 'seerr_request_by_tmdb', mediaArgs(item));
         const actions = btn.parentElement!;
         actions.innerHTML = '<span class="req-ok">✓ Requested</span>';
     } catch (err: unknown) {
@@ -262,6 +254,9 @@ const initGrid = (): void => {
     }
 };
 
+const fetchPage = async (page: number): Promise<PageData> =>
+    await callTool(app, 'tmdb_discover_page', {type: currentType, page, ...currentFilters}) as PageData;
+
 const refetchFiltered = async (): Promise<void> => {
     if (!grid) return;
     grid.innerHTML = '<div style="padding:8px 0;color:var(--text2)">Loading…</div>';
@@ -269,13 +264,7 @@ const refetchFiltered = async (): Promise<void> => {
     if (footer) footer.innerHTML = '';
     try {
         await connectionReady;
-        const result = await app.callServerTool({
-            name: 'tmdb_discover_page',
-            arguments: {type: currentType, page: 1, ...currentFilters}
-        });
-        const res = result as {content?: {text?: string}[]; isError?: boolean};
-        if (res.isError) throw new Error(res.content?.[0]?.text ?? 'Tool error');
-        const data = JSON.parse(res.content?.[0]?.text ?? '{}') as PageData;
+        const data = await fetchPage(1);
         currentPage = data.page;
         totalPages = data.totalPages;
         grid.innerHTML = '';
@@ -301,12 +290,7 @@ const loadMore = async (): Promise<void> => {
     if (btn) { btn.disabled = true; btn.textContent = 'Loading…'; }
     try {
         await connectionReady;
-        const result = await app.callServerTool({
-            name: 'tmdb_discover_page',
-            arguments: {type: currentType, page: currentPage + 1, ...currentFilters}
-        });
-        const block = (result as {content?: {text?: string}[]}).content?.[0];
-        const data = JSON.parse(block?.text ?? '{}') as PageData;
+        const data = await fetchPage(currentPage + 1);
         currentPage = data.page;
         totalPages = data.totalPages;
         renderCards(data.items, grid!);
