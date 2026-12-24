@@ -11,7 +11,7 @@ A remote MCP server for managing your arr stack via Claude.ai on mobile. Ask Cla
 | **qBittorrent** | 4 | list torrents, delete torrent, add via magnet, sync VPN port |
 | **Seerr** | 17 | search, request movie/TV, approve/decline, recommendations, ratings |
 | **AniList** | 6 + 4 UI | trending anime, popular, current season, search with recommendations, **anime browser UI** with cover art and one-click Seerr request |
-| **TMDB** | 3 + 12 UI | rich discover filtering (year, genre AND/OR, rating range, language, runtime, certification, watch provider, sort) for movies/TV, **discovery card UI** (trending/popular/upcoming/airing/top rated, respects language/country/title blocklist) |
+| **TMDB** | 3 + 12 UI | rich discover filtering (year, genre AND/OR, rating range, language, runtime, certification, watch provider, sort) for movies/TV, **discovery card UI** (trending/popular/upcoming/airing/top rated) |
 
 ### Interactive UI tools
 
@@ -79,7 +79,7 @@ These render directly in Claude.ai chat as card grids or tables:
 
 - Docker with the arr stack running (Sonarr, Radarr, qBittorrent, Seerr/Overseerr)
 - A public HTTPS URL pointing to the server (e.g. via Cloudflare Tunnel)
-- Claude Pro/Max/Team plan (required for remote MCP connectors)
+- An app that supports remote MCP servers, such as Claude (check that your plan allows custom connectors)
 
 ### Quick start with docker-compose
 
@@ -96,19 +96,13 @@ openssl rand -hex 32
 docker compose up -d
 ```
 
-Or pull from GHCR (published on version tags):
-
-```bash
-docker pull ghcr.io/trololol91/arr-mcp:latest
-```
+The image is on GHCR once the first version is released; until then, build it from source.
 
 ### Build from source
 
 ```bash
 git clone https://github.com/trololol91/arr-mcp
 cd arr-mcp
-npm install
-npm run build
 docker build -t arr-mcp .
 ```
 
@@ -122,20 +116,55 @@ Once connected, Claude will list all 92 tools automatically. No configuration be
 
 ## Configuration
 
-See `docker-compose.example.yml` for a full annotated example. Required env vars:
+See `docker-compose.example.yml` for an annotated example.
 
-| Variable | Description |
-|---|---|
-| `ISSUER_URL` | Public HTTPS URL Claude.ai uses to reach this server |
-| `MCP_AUTH_TOKEN` | Secret token — entered once during OAuth login |
-| `SONARR_API_KEY` | From Sonarr → Settings → General |
-| `RADARR_API_KEY` | From Radarr → Settings → General |
-| `SEERR_API_KEY` | From Seerr → Settings → General |
-| `TMDB_API_KEY` | From themoviedb.org → Settings → API — powers `tmdb_discover_*` tools |
-| `QBT_URL` | qBittorrent WebUI URL (default: `http://qbittorrent:8080`) |
+| Variable | Default | Description |
+|---|---|---|
+| `MCP_AUTH_TOKEN` | required | Secret token, entered once when an app signs in. `openssl rand -hex 32` |
+| `ISSUER_URL` | `http://localhost:3000` | Public HTTPS address of this server |
+| `SONARR_URL` | `http://sonarr:8989` | |
+| `SONARR_API_KEY` | required | Sonarr → Settings → General |
+| `RADARR_URL` | `http://radarr:7878` | |
+| `RADARR_API_KEY` | required | Radarr → Settings → General |
+| `SEERR_URL` | `http://seerr:5055` | |
+| `SEERR_API_KEY` | needed for Seerr tools | Seerr → Settings → General |
+| `QBT_URL` | `http://gluetun:9081` | qBittorrent WebUI. The server doesn't sign in: allow its address in qBittorrent |
+| `TMDB_API_KEY` | required | themoviedb.org → Settings → API |
+| `MCP_PORT` | `3000` | |
 
-## CI / CD
+The server expects one reverse proxy (or tunnel) in front of it.
 
-GitHub Actions runs on every push to `main`: TypeScript typecheck + full build.
+## Development
 
-Pushing a version tag (`git tag v1.0.0 && git push --tags`) triggers a Docker build and publishes to GHCR as `ghcr.io/trololol91/arr-mcp:1.0.0`, `:1.0`, and `:1`.
+Node 24. How it fits together: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+```bash
+npm install          # also activates the pre-commit hook
+npm run build:ui     # the UI pages, needed once before `npm run dev`
+npm run dev          # reads .env
+npm run lint:fix
+npm test
+scripts/ci.sh        # everything the `checks` job runs
+scripts/e2e.sh       # the `e2e` job: real image, stand-ins for all services, a browser (needs Docker)
+```
+
+Changes arrive as pull requests. Both jobs must pass and the owner must approve.
+
+## Releases
+
+1. A pull request sets the version in `package.json` and `package-lock.json` (`npm version X.Y.Z --no-git-tag-version`)
+   and renames "Unreleased" in `CHANGELOG.md` to that version. `scripts/release.sh check vX.Y.Z` checks both.
+2. After it is merged, the tag `vX.Y.Z` is pushed on that commit of `main`. The release workflow tests the commit again.
+3. The `publish` job waits until the owner approves it on GitHub. Only then are the image
+   (`ghcr.io/trololol91/arr-mcp`, tags `X.Y.Z`, `X.Y` and `latest`) and the GitHub release published.
+
+Step 3 depends on repository settings: an environment named `release` with the owner as required reviewer, limited to
+tags `v*`, without a bypass for administrators.
+
+## Security
+
+See [SECURITY.md](SECURITY.md) for reporting a vulnerability and for what to know when you run this server.
+
+## Licence
+
+[MIT](LICENSE)

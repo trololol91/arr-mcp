@@ -1,0 +1,116 @@
+# Architecture
+
+One Node process: an Express server that speaks MCP over HTTP at `/mcp`, signs clients in with OAuth, and passes tool calls
+on to the services' own APIs. It stores nothing on disk.
+
+## Project layout
+
+```
+src/
+  index.ts              Entry point — validates env, starts HTTP server
+  server.ts             MCP server (McpServer), tool registry, UI tool registration
+  http-transport.ts     Express server, OAuth 2.1 (mcpAuthRouter), /mcp sessions
+  oauth-provider.ts     OAuthServerProvider — in-memory clients, logins and codes, login page
+  *.spec.ts             Unit tests, next to each module
+  testing/              Test helpers: fake fetch, environment, tool runner
+  services/
+    sonarr.ts           sonarrGet / sonarrPost / sonarrPut / sonarrDelete
+    radarr.ts           radarrGet / radarrPost / radarrPut / radarrDelete
+    qbittorrent.ts      qbtGet / qbtPost
+    seerr.ts            serrGet / serrPost
+    anilist.ts          anilistQuery (GraphQL) / currentSeason helper
+    tmdb.ts             tmdbGet / resolveGenreIds / resolveGenreNames / resolveWatchProviderIds
+  tools/
+    types.ts            ToolModule interface
+    args.ts             text(): an id as text, refuses a missing one
+    sonarr.ts           23 Sonarr tools
+    radarr.ts           21 Radarr tools
+    qbittorrent.ts      4 qBittorrent tools
+    seerr.ts            17 Seerr tools + applyBlocklistFilter helper
+    anilist.ts          6 AniList tools + fetchAnilistUI helper
+    tmdb.ts             3 TMDB tools (discover_page, discover_movie, discover_tv) + fetchTmdbDiscoverPage/applyCommonFilters helpers
+ui/
+  call-tool.ts          Runs a tool from a page; a failed call is thrown as an error
+  sonarr-releases/      Release browser iframe for Sonarr interactive search
+    index.html          Vite entry
+    main.ts             App class, release table, Grab logic
+  radarr-releases/      Release browser iframe for Radarr interactive search
+    index.html
+    main.ts
+  tmdb-discover/        Discovery card grid for TMDB (trending/popular/upcoming/airing/top rated)
+    index.html
+    main.ts             Poster cards, Request button, Load more pagination
+  anilist/              Anime browser card grid (trending/popular/seasonal/search)
+    index.html
+    main.ts             Cover art cards, score badges, Request via Seerr button
+e2e/
+  fakes.ts              Stand-ins for all services, with made-up data
+  helpers.ts            MCP client, and the chat app's side of a UI page
+  server.spec.ts        Sign-in in a browser, refused clients, one call per service
+  ui.spec.ts            Each page in a browser
+scripts/
+  build-ui.ts           Bundles all 4 UI apps to single-file HTML (Vite)
+  ci.sh                 The `checks` job: types, lint, unit tests, build, leak check
+  e2e.sh                The `e2e` job: the real image, stand-ins and browser in containers without a network
+  release.sh            Release steps, run by release.yml
+  leak-check.sh         Refuses private addresses in the repo
+```
+
+## Tool counts
+
+| Service | Regular tools | UI app tools |
+|---|---|---|
+| Sonarr | 23 | 1 (interactive search) |
+| Radarr | 21 | 1 (interactive search) |
+| qBittorrent | 4 | — |
+| Seerr | 17 | — |
+| AniList | 6 | 4 (trending / popular / seasonal / search) |
+| TMDB | 3 | 12 (trending / trending today / trending movies / trending movies today / trending TV / trending TV today / popular movies / popular TV / upcoming / airing TV / top rated movies / top rated TV) |
+| **Total** | **74** | **18** → **92 served** |
+
+Regular tools are registered via `server.registerTool()` and appear in `ALL_TOOLS`. UI app tools are registered via `registerAppTool()` from `@modelcontextprotocol/ext-apps/server` and render HTML iframes in Claude.ai chat. `TOOL_COUNT` in `server.ts` must equal `ALL_TOOLS.length + (number of registerAppTool calls)`.
+
+## Adding a new tool
+
+1. Add an entry to the relevant `src/tools/*.ts` array following the `ToolModule` interface in `src/tools/types.ts`.
+2. No registration needed — `ALL_TOOLS` in `src/server.ts` is iterated automatically via `server.registerTool()`.
+3. For a UI app tool, use `registerAppTool()` in `server.ts` and update `TOOL_COUNT`.
+4. Add a test: a line in `src/tools/requests.spec.ts` for a tool that makes one request, otherwise its own.
+5. Update the counts above and in README.md.
+
+## Sign-in and sessions
+
+Claude.ai authenticates via OAuth 2.1 authorization code + PKCE:
+1. Claude.ai registers at `POST /register`
+2. Browser redirects to `GET /authorize` — login form appears
+3. User enters `MCP_AUTH_TOKEN` and submits to `POST /oauth/submit`; the page only holds a random login id, what it stands
+   for (client, redirect address, PKCE challenge) stays on the server for 10 minutes
+4. Server redirects back with a one-time code (5 minutes) → Claude.ai exchanges it for the token
+5. Token is `MCP_AUTH_TOKEN` — used as Bearer on all `/mcp` calls
+
+Anyone can register a client: registration only names an app, it proves nothing. So no answer may contain the token unless
+that login was finished with it. No refresh tokens exist, and every refresh request is refused.
+
+The session ID is **deterministic**: `sha256(token).slice(0,36)`. The same token always gives the same session ID, so
+Claude.ai reconnects to the same session after a restart without signing in again. The price: all clients with the token
+share one session, and two of them working at the same moment can receive each other's answers.
+
+## Key implementation notes
+
+**Seerr blocklist filtering** — Seerr's discover API does not apply `blocklistLanguage` / `blocklistRegion` server-side; the web UI filters client-side. `seerr_trending`, `seerr_popular_*`, `seerr_upcoming_movies`, and `seerr_discover_page` call `applyBlocklistFilter()` which fetches `/settings/main` and `/blocklist` in parallel and filters results by language, country, and individual tmdbId before returning. The TMDB discovery tools (`tmdb_*`) are a separate, TMDB-native discover path and are not currently run through this filter.
+
+**Release search filtering** — Sonarr and Radarr return blocklisted releases with `rejected: true`. All four release search paths filter these out before returning.
+
+**UI dark mode** — `prefers-color-scheme` is applied immediately on iframe load as a fallback; `app.onhostcontextchanged` overrides it when Claude.ai reports a theme. This is needed because `onhostcontextchanged` only fires on theme *changes*, not on initial load.
+
+**AniList cover images** — CSP for `https://s4.anilist.co` is declared on the content item in `registerAppResource` (not the resource listing config). Same pattern applies for TMDB images (`https://image.tmdb.org`) in the TMDB discovery UI.
+
+**TMDB discover filters** — `applyCommonFilters()`/`applyYearFilters()` in `tools/tmdb.ts` are shared across `tmdb_discover_movie`, `tmdb_discover_tv`, and the UI's `tmdb_discover_page` pagination helper — add a new filter there once, not per call site. Filters only take effect on `/discover`-backed types (`popular_movies`, `popular_tv`, `upcoming`, `airing_tv`); `trending*` and `top_rated_*` hit TMDB endpoints that don't accept discover-style query params, so those types stay in `noFilterDiscoverTypes` in `server.ts` and the UI filter bar is hidden for them.
+
+**Sonarr/Radarr tags** — `sonarr_add_series` and `radarr_add_movie` require tags, by label. An unknown label is refused with
+the list of existing ones; nothing is added.
+
+**qBittorrent behind a VPN container** — `QBT_URL` points at gluetun by default, because qBittorrent then shares its
+network. `qbt_sync_vpn_port` reads `/tmp/gluetun/forwarded_port`: mount that folder from gluetun, or don't use the tool.
+
+**Test addresses** — `TMDB_URL` and `ANILIST_URL` exist only so the end-to-end suite can use its stand-ins.
