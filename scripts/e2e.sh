@@ -67,6 +67,11 @@ run_tests() {
 echo "== suite"
 run_tests suite
 
+echo "== disconnect one app with the command"
+# The last one: a test that CI repeats connects it again.
+ID=$(docker exec "$RUN-app" node dist/connections.js list | awk '/ "leaves"$/{id=$1} END{print id}')
+docker exec "$RUN-app" node dist/connections.js disconnect "${ID:?the app is not in the list}"
+
 echo "== a new container with the same volume"
 docker rm -f -v "$RUN-app" >/dev/null
 start_app

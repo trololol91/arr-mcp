@@ -189,6 +189,14 @@ export const createOAuthProvider = (apps: AppStore): OAuthServerProvider => ({
         return Promise.resolve(answer(tokens));
     },
 
+    // The answer is the same for an unknown token and for one of another app.
+    revokeToken: (client, {token}): Promise<void> => {
+        const saved = attempt(() => apps.revoke(client.client_id, token));
+        // Blocked already, but it would be back after a restart: the app should ask again.
+        if (!saved) throw new ServerError('Temporarily unavailable');
+        return Promise.resolve();
+    },
+
     verifyAccessToken: (token: string): Promise<AuthInfo> => {
         const found = attempt(() => apps.verify(token));
         if (!found) throw new InvalidTokenError('Invalid or expired access token');

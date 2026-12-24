@@ -11,6 +11,7 @@ import {StreamableHTTPClientTransport} from '@modelcontextprotocol/sdk/client/st
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 
 import {openConnectionStore} from './connection-store.js';
+import {runCommand} from './control.js';
 import {createApp, startHttpServer} from './http-transport.js';
 import type {AppStore} from './oauth-provider.js';
 import {TOOL_COUNT} from './server.js';
@@ -295,6 +296,45 @@ describe('tokens', () => {
     });
 });
 
+describe('/revoke', () => {
+    const revoke = (client: string, token: string): Promise<Response> =>
+        form('/revoke', {client_id: client, token});
+
+    it('ends the connection of the app that asks, with either token', async () => {
+        const other = await signIn();
+        for (const kind of ['access_token', 'refresh_token'] as const) {
+            const one = await signIn();
+            expect((await revoke(one.client, one[kind])).status).toBe(200);
+            expect((await mcp(list, {token: one.access_token})).status).toBe(401);
+            expect((await refresh(one.client, one.refresh_token)).status).toBe(400);
+        }
+        expect((await mcp(list, {token: other.access_token})).status).toBe(200);
+    });
+
+    it('leaves other apps alone, and does not tell that their token exists', async () => {
+        const [one, two] = [await signIn(), await signIn()];
+        const answers = [await revoke(one.client, two.access_token), await revoke(one.client, 'x')];
+        for (const res of answers) expect([res.status, await res.json()]).toEqual([200, {}]);
+        expect((await revoke('unknown', two.access_token)).status).toBe(400);
+        for (const {access_token: token} of [one, two]) {
+            expect((await mcp(list, {token})).status).toBe(200);
+        }
+    });
+
+    it('gives a server error until the end is saved, and blocks the app at once', async () => {
+        const one = await signIn();
+        await mcp(list, {token: one.access_token});
+        disk.full = true;
+        for (let i = 0; i < 2; i++) {
+            expect((await revoke(one.client, one.access_token)).status).toBe(500);
+        }
+        expect((await mcp(list, {token: one.access_token})).status).toBe(401);
+        disk.full = false;
+        await signIn();   // any later save includes it
+        expect((await revoke(one.client, one.access_token)).status).toBe(200);
+    });
+});
+
 describe('a file that can\'t be used', () => {
     it('gives server errors, no tokens, and changes nothing', async () => {
         const one = await signIn();
@@ -335,6 +375,7 @@ describe('start', () => {
     const start = (port: string, folder = dir): Promise<Server> => {
         vi.stubEnv('MCP_PORT', port);
         vi.stubEnv('DATA_DIR', folder);
+        vi.stubEnv('TMPDIR', dir);
         return startHttpServer();
     };
 
@@ -346,6 +387,19 @@ describe('start', () => {
         expect(existsSync(join(folder, 'connections.json'))).toBe(true);
         server.closeAllConnections();
         await new Promise((resolve) => server.close(resolve));
+    });
+
+    it('lets the command reach it, and runs on when that can\'t work', async () => {
+        const run = async (): Promise<number> => await runCommand(['list'], () => undefined, () => undefined);
+        const server = await start('0');
+        expect(await run()).toBe(0);
+        await new Promise((resolve) => server.close(resolve));
+        expect(await run()).toBe(1);
+
+        vi.stubEnv('TMPDIR', join(dir, 'connections.json'));
+        const without = await startHttpServer();
+        expect(vi.mocked(console.error).mock.calls.join('\n')).toContain('list and disconnect apps doesn\'t work');
+        await new Promise((resolve) => without.close(resolve));
     });
 
     it('leaves the file to the running server when the port is in use', async () => {

@@ -1,9 +1,6 @@
 # Design: each connected app gets its own token
 
-For issue #6. This page describes the plan. When it is done, `ARCHITECTURE.md` describes the result.
-
-**Done so far:** numbers 1 to 4 of the [pull requests](#pull-requests). The command to list and disconnect apps,
-and `/revoke`, are still to come.
+For issue #6. All of it is built; `ARCHITECTURE.md` describes the result. This page keeps the reasons and the detailed rules.
 
 ## Summary
 

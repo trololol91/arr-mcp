@@ -26,13 +26,13 @@ export const tokens = async (client: string, fields: Record<string, string>): Pr
 };
 
 /** Signs in as a new app, without a browser. server.spec.ts does it with one. */
-export const signIn = async (): Promise<App> => {
+export const signIn = async (name = 'e2e'): Promise<App> => {
     // Registrations are limited per address, and every test needs one.
     const from = {'X-Forwarded-For': `198.51.100.${randomInt(1, 255)}`};
     const registered = await fetch(`${ADDRESS}/register`, {
         method: 'POST',
         headers: {'Content-Type': 'application/json', ...from},
-        body: JSON.stringify({redirect_uris: [CALLBACK], client_name: 'e2e'})
+        body: JSON.stringify({redirect_uris: [CALLBACK], client_name: name})
     });
     const {client_id: client} = await registered.json() as {client_id: string};
     const verifier = randomBytes(32).toString('base64url');

@@ -12,6 +12,8 @@ src/
   http-transport.ts     Express server, OAuth 2.1 (mcpAuthRouter), /mcp
   oauth-provider.ts     OAuthServerProvider — login page, logins and codes in memory, the apps' tokens
   connection-store.ts   Connected apps and hashes of their tokens in one file, refresh rules
+  control.ts            The command to list and disconnect apps, and the socket it uses
+  connections.ts        Entry point of that command
   *.spec.ts             Unit tests, next to each module
   testing/              Test helpers: fake fetch, environment, tool runner
   services/
@@ -49,7 +51,7 @@ e2e/
   helpers.ts            MCP client, and the chat app's side of a UI page
   server.spec.ts        Sign-in in a browser, refused clients, one call per service
   ui.spec.ts            Each page in a browser
-  replaced.spec.ts      A signed-in app after the container was replaced, on the same volume
+  replaced.spec.ts      A signed-in and a disconnected app after the container was replaced, on the same volume
 scripts/
   build-ui.ts           Bundles all 4 UI apps to single-file HTML (Vite)
   ci.sh                 The `checks` job: types, lint, unit tests, build, leak check
@@ -113,6 +115,12 @@ rules. In short:
 - The server that started last owns the file. Another one on the same file answers everything with 503, also `/health`, and
   so does a server whose file is missing or unreadable. The server opens the file only after it has its port, so a second
   start on the same port changes nothing.
+- Ending a connection blocks the app at once, even when that can't be saved. The server then tries again every 10 seconds.
+
+An app ends its own connection at `POST /revoke`, with either token. The owner uses `connections.js`, which asks the running
+server through a socket in `<temporary folder>/arr-mcp-<port>/`. Only the server's user can open that folder, so the socket
+isn't reachable from the network, and only the server writes the file. If the socket can't be made, the server logs that and
+runs without the command.
 
 There are no sessions. Every request to `/mcp` gets its own MCP server object and transport, which are thrown away after the
 answer. So an answer can only go to the request that asked for it, however many apps work at the same moment, and a restart

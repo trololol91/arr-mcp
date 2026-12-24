@@ -92,6 +92,7 @@ export interface ConnectionStore<R extends Registration> {
     list: () => ConnectedApp[];
     /** `saved: false`: the app is blocked, but would be back after a restart. */
     disconnect: (id: string) => {found: boolean; saved: boolean};
+    disconnectAll: () => {count: number; saved: boolean};
     /** Whether the file can be used now. */
     available: () => boolean;
     close: () => void;
@@ -262,6 +263,13 @@ export const openConnectionStore = <R extends Registration>(
             log(`[arr-mcp] An app is disconnected, but that isn't saved yet; trying again: ${reason(err)}`);
             return false;
         }
+    };
+
+    /** For the command: with the file as it is now, and never on behalf of another server. */
+    const requireOwnFile = (): void => {
+        check();
+        // Another server decides who is connected: blocking here would mean nothing.
+        if (status === 'taken') requireFile();
     };
 
     const registrationOf = (clientId: string): Registration | undefined =>
@@ -451,6 +459,7 @@ export const openConnectionStore = <R extends Registration>(
         },
 
         list: () => {
+            check();
             requireFile();
             return state.connections.filter(isLive).map((c) => ({
                 id: c.id,
@@ -462,13 +471,17 @@ export const openConnectionStore = <R extends Registration>(
         },
 
         disconnect: (id) => {
-            check();
-            // Another server decides who is connected: blocking here would mean nothing.
-            if (status === 'taken') requireFile();
+            requireOwnFile();
             if (!state.connections.some((c) => c.id === id)) {
                 return {found: false, saved: !unsaved};
             }
             return {found: true, saved: end([id])};
+        },
+
+        disconnectAll: () => {
+            requireOwnFile();
+            const ids = state.connections.map((c) => c.id);
+            return {count: ids.length, saved: ids.length > 0 ? end(ids) : !unsaved};
         },
 
         available: () => status === 'ok',
