@@ -21,6 +21,8 @@ const CHECK_EVERY = 10 * SECOND;
 const LAST_USED_EVERY = HOUR;
 const KEEP_CLIENT = 90 * DAY;
 const MAX_ENDED_CLIENTS = 100;
+/** So that an app that keeps refreshing can't fill the disk. */
+const MAX_PAIRS = 1000;
 const FILE = 'connections.json';
 
 const pairSchema = z.object({
@@ -85,7 +87,7 @@ export interface ConnectionStore<R extends Registration> {
     verify: (access: string) => Verified | undefined;
     /** The next pair of tokens; undefined when the refresh token isn't valid. */
     refresh: (clientId: string, refresh: string) => Tokens | undefined;
-    /** Ends the connection of the app's own token. `false`: ended, but not saved yet. */
+    /** Ends the connection of the app's own token. `false`: an ended one isn't saved yet. */
     revoke: (clientId: string, token: string) => boolean;
     list: () => ConnectedApp[];
     /** `saved: false`: the app is blocked, but would be back after a restart. */
@@ -159,7 +161,28 @@ export const openConnectionStore = <R extends Registration>(
     /** New pairs by the hash of the refresh token they replaced, to give the same pair again. */
     const repeatable = new Map<string, Tokens>();
 
+    let folderSyncFailed = false;
+
     const read = (): State => stateSchema.parse(JSON.parse(readFileSync(file, 'utf-8')));
+
+    /** Without this, the old file could be back after a power cut. */
+    const syncFolder = (): void => {
+        try {
+            const fd = openSync(dir, 'r');
+            try {
+                fsyncSync(fd);
+            } finally {
+                closeSync(fd);
+            }
+        } catch (err) {
+            // No failed save: the new file is in place already. Some disks never allow this.
+            if (!folderSyncFailed) {
+                log(`[arr-mcp] Can't flush ${dir} to disk. A power cut could undo the last `
+                    + `changes: ${reason(err)}`);
+            }
+            folderSyncFailed = true;
+        }
+    };
 
     const write = (next: State): void => {
         try {
@@ -175,6 +198,7 @@ export const openConnectionStore = <R extends Registration>(
             rmSync(temporary, {force: true});
             throw err;
         }
+        syncFolder();
     };
 
     /** Looks whether the file is there and still belongs to this server. */
@@ -279,7 +303,15 @@ export const openConnectionStore = <R extends Registration>(
         }
     };
 
-    mkdirSync(dir, {recursive: true, mode: 0o700});
+    const cantWrite = (err: unknown): Error =>
+        new Error(`Can't write to ${dir}: the folder must belong to the user that runs the server. `
+            + reason(err), {cause: err});
+
+    try {
+        mkdirSync(dir, {recursive: true, mode: 0o700});
+    } catch (err) {
+        throw cantWrite(err);
+    }
     try {
         state = {...read(), owner};
     } catch (err) {
@@ -296,8 +328,7 @@ export const openConnectionStore = <R extends Registration>(
         }
         write(state);
     } catch (err) {
-        throw new Error(`Can't write to ${dir}: the folder must belong to the user that runs the server. `
-            + reason(err), {cause: err});
+        throw cantWrite(err);
     }
     const timer = setInterval(tick, CHECK_EVERY).unref();
 
@@ -359,6 +390,8 @@ export const openConnectionStore = <R extends Registration>(
         },
 
         refresh: (clientId, refresh) => {
+            // Now, not up to 10 seconds ago: another server may know this token.
+            check();
             requireFile();
             const now = Date.now();
             const old = hash(refresh);
@@ -386,19 +419,21 @@ export const openConnectionStore = <R extends Registration>(
                 const copy = inCopy(next, connection.id);
                 copy.lastUsedAt = now;
                 // A successor that nobody used is replaced, so there is only ever one chain.
-                copy.pairs = [...copy.pairs.slice(0, index + 1), pair];
                 const used = copy.pairs[index];
                 if (used) used.firstUsedAt ??= now;
+                copy.pairs = [...copy.pairs.slice(0, index + 1), pair].slice(-MAX_PAIRS);
             });
             repeatable.set(old, tokens);
             return tokens;
         },
 
         revoke: (clientId, token) => {
+            check();
             requireFile();
             const wanted = hash(token);
             const found = locate((p) => p.access === wanted || p.refresh === wanted);
-            if (found?.connection.clientId !== clientId) return true;
+            // Asked again after a failed save, the token is gone here but not in the file.
+            if (found?.connection.clientId !== clientId) return !unsaved;
             return end([found.connection.id]);
         },
 

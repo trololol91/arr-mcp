@@ -1,4 +1,5 @@
-import {chmodSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync} from 'node:fs';
+import {mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync} from 'node:fs';
+import type * as nodeFs from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 
@@ -6,6 +7,19 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 
 import {openConnectionStore, StoreUnavailableError} from './connection-store.js';
 import type {ConnectionStore, Registration, Tokens} from './connection-store.js';
+
+const disk = vi.hoisted(() => ({broken: undefined as 'file' | 'folder' | undefined}));
+
+// Not with permissions: those don't stop root.
+vi.mock('node:fs', async (original) => {
+    const fs = await original<typeof nodeFs>();
+    const fsyncSync = (fd: number): void => {
+        const kind = fs.fstatSync(fd).isDirectory() ? 'folder' : 'file';
+        if (disk.broken === kind) throw new Error('made-up disk error');
+        fs.fsyncSync(fd);
+    };
+    return {...fs, fsyncSync};
+});
 
 const SECOND = 1000;
 const HOUR = 3600 * SECOND;
@@ -41,8 +55,8 @@ const must = (tokens: Tokens | undefined): Tokens => {
     return tokens;
 };
 const logged = (): string => log.mock.calls.join('\n');
-const breakDisk = (): void => { chmodSync(dir, 0o500); };
-const repairDisk = (): void => { chmodSync(dir, 0o700); };
+const breakDisk = (): void => { disk.broken = 'file'; };
+const repairDisk = (): void => { disk.broken = undefined; };
 
 beforeEach(() => {
     vi.useFakeTimers({toFake: ['Date', 'setInterval', 'clearInterval']});
@@ -171,6 +185,23 @@ describe('refresh', () => {
         expect(store.list()).toEqual([]);
     });
 
+    it('keeps at most 1000 pairs, and drops the oldest', () => {
+        const first = store.connect(app('one'), callback);
+        const second = must(store.refresh('one', first.refresh));
+        const saved = JSON.parse(readFileSync(file, 'utf-8')) as {connections: {pairs: object[]}[]};
+        const pairs = saved.connections[0]?.pairs ?? [];
+        const [oldest, newest] = pairs;
+        const filler = Array.from({length: 998}, (_, i) => ({...oldest, access: `a${i}`, refresh: `r${i}`}));
+        pairs.splice(0, 2, {...oldest}, ...filler, {...newest});
+        writeFileSync(file, JSON.stringify(saved));
+        restart();
+        const third = must(store.refresh('one', second.refresh));
+        const after = JSON.parse(readFileSync(file, 'utf-8')) as typeof saved;
+        expect(after.connections[0]?.pairs).toHaveLength(1000);
+        expect(store.refresh('one', first.refresh)).toBeUndefined();   // forgotten, so only refused
+        expect(store.verify(third.access)).toBeDefined();
+    });
+
     it('counts a refresh as the first use of a pair', () => {
         const first = store.connect(app('one'), callback);
         const second = must(store.refresh('one', first.refresh));
@@ -287,6 +318,21 @@ describe('the file', () => {
         expect(() => start()).toThrow('Can\'t write to');
     });
 
+    it('stops the start with the same message when its folder can\'t be made', () => {
+        const inFile = join(file, 'data');
+        expect(() => openConnectionStore({dir: inFile, key: KEY, log})).toThrow(`Can't write to ${inFile}`);
+    });
+
+    it('counts as saved when only the folder can\'t be flushed, and says so once', () => {
+        disk.broken = 'folder';
+        const {access} = store.connect(app('one'), callback);
+        store.verify(access);
+        expect(log).toHaveBeenCalledTimes(1);
+        expect(logged()).toContain('power cut');
+        restart();
+        expect(store.verify(access)).toBeDefined();
+    });
+
     it('is made in a new folder, and half-written copies are removed', () => {
         writeFileSync(join(dir, 'connections.json.x.tmp'), 'half');
         restart();
@@ -329,6 +375,7 @@ describe('the file', () => {
         breakDisk();
         expect(store.disconnect(store.list()[0]?.id ?? '')).toEqual({found: true, saved: false});
         expect(store.revoke('two', two.access)).toBe(false);
+        expect(store.revoke('two', two.access)).toBe(false);   // asked again
         expect(store.refresh('three', three.refresh)).toBeUndefined();   // stolen
         for (const {access} of [one, two, next]) expect(store.verify(access)).toBeUndefined();
         expect(readFileSync(file, 'utf-8')).toContain('App one');
@@ -338,6 +385,7 @@ describe('the file', () => {
         expect(logged()).toContain('is saved now');
         restart();
         expect(store.list()).toEqual([]);
+        expect(store.revoke('two', two.access)).toBe(true);
     });
 
     it('refuses everything while it is missing, and never makes a new one', () => {
@@ -368,6 +416,24 @@ describe('the file', () => {
         expect(readFileSync(file, 'utf-8')).toBe(text);
         expect(logged()).toContain('restart this one');
         expect(newer.verify(access)).toBeDefined();
+    });
+
+    it('says nothing about tokens of the server that took over', () => {
+        const first = store.connect(app('one'), callback);
+        const newer = start();
+        const second = must(newer.refresh('one', first.refresh));
+        expect(store.available()).toBe(true);   // not noticed yet
+        expect(() => store.refresh('one', second.refresh)).toThrow(StoreUnavailableError);
+        expect(logged()).not.toContain('trying again');
+    });
+
+    it('doesn\'t claim to have revoked a token of the server that took over', () => {
+        const first = store.connect(app('one'), callback);
+        const newer = start();
+        const second = must(newer.refresh('one', first.refresh));
+        expect(store.available()).toBe(true);   // not noticed yet
+        expect(() => store.revoke('one', second.refresh)).toThrow(StoreUnavailableError);
+        expect(newer.verify(second.access)).toBeDefined();
     });
 
     it('notices another server within 10 seconds, without a write', () => {
