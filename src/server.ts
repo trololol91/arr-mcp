@@ -260,11 +260,3 @@ export const createMcpServer = (): McpServer => {
 
     return server;
 };
-
-export const validateAuthToken = (authHeader: string | undefined): boolean => {
-    const expected = process.env.MCP_AUTH_TOKEN;
-    if (!expected) throw new Error('MCP_AUTH_TOKEN is not set');
-    if (!authHeader?.startsWith('Bearer ')) return false;
-    const token = authHeader.slice('Bearer '.length).trim();
-    return token === expected;
-};
