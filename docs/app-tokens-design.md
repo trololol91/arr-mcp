@@ -71,15 +71,19 @@ there are no app secrets to store. PKCE and the changing refresh tokens protect 
   every app out, as `SECURITY.md` promises. The old entries stay in the list until they expire or are disconnected.
 - **Writing:** to a temporary file, then renamed. A token is sent only after it is saved. The "last used"
   date in the list is saved at most once an hour; the first use of a new pair is saved at once (see above).
-- **One server per file:** the file has a revision number, which goes up at every start and every write. The server reads it
-  before each write and every 10 seconds. If it isn't the number this server wrote last, another server uses the file. This
-  one then writes nothing more, answers every request with `503`, also `/health`, and logs why. It doesn't exit: Docker would
-  start it again, and the two would keep stopping each other. So when a container is replaced, the newer one wins, and an app
-  that was disconnected there is refused by the older one after 10 seconds at most. There is no lock file that could stay
-  behind after a crash.
+- **One server per file:** each server makes a random ID at its start and writes it into the file, so the server that started
+  last owns the file. The server looks at the ID before each write and every 10 seconds. If it isn't its own, it writes nothing
+  more, answers every request with `503`, also `/health`, and logs what to do: stop the other server, then restart this one.
+  - It doesn't exit: Docker would start it again, and the two would keep stopping each other.
+  - Each check and write is one uninterrupted step (synchronous file calls), so writes of the same server can't overlap or
+    lose a change.
+  - An app that was disconnected on the newer server is refused by the older one after 10 seconds at most.
+  - If the two write at exactly the same moment, the newer one can be the one that stops. The log then says so.
+  - There is no lock file that could stay behind after a crash.
 - **Registrations** are saved only once a sign-in is finished, so strangers can't fill the file or push out a connected app.
 - **Problems:** if the file is damaged or the folder isn't writable, the server stops with a clear message.
-- **Backups:** restoring an old copy of the file can bring back an app that was disconnected since. Check the list after it.
+- **Backups:** restoring an old copy of the file can bring back an app that was disconnected since. Stop the
+  server before restoring, and check the list afterwards.
 
 SQLite would also work, but it is more than a handful of records written by one process needs.
 
@@ -108,6 +112,7 @@ docker compose exec arr-mcp node dist/connections.js disconnect --all
 
 - The command talks to the running server through a socket file inside the container. Nothing new is reachable from the
   network, and only the server writes the file. A socket file left over from a crash is removed at the start.
+- On a server that no longer owns the file, the command fails with a clear error.
 - It works from the next request on. A call that is already running finishes.
 - Apps choose their own names, so the list also shows the return address, and removes control characters.
 - Apps can also give up their own access, through the standard `/revoke` address. Revoking either token ends the whole
@@ -138,7 +143,8 @@ docker compose exec arr-mcp node dist/connections.js disconnect --all
   - a damaged file, a failed write, a leftover socket file
   - the new pair is used, the server restarts straight away, and the old refresh token comes back after 60 seconds: the
     connection is removed
-  - a second server started on the same file: the first one answers `503` and changes nothing
+  - a second server started on the same file: the first one answers `503`, changes nothing, and its command fails
+  - many refreshes and first uses at once while the file is checked: no `503`, and no change is lost
   - `/revoke` with each kind of token and with another app's token; control characters in an app's name
   - no answer or stored file contains `MCP_AUTH_TOKEN`, and the file contains no usable token
 - **End to end:** two apps working at once (kept as a test from number 2 on), disconnecting one, replacing the container with
@@ -176,11 +182,14 @@ stolen refresh token needs a stored list anyway. That means the same volume, plu
 | 2 | `/mcp` without sessions, test with two apps at once, parallel suite, sessions in `ARCHITECTURE.md` | high |
 | 3 | The connection store and its tests, not used yet | medium |
 | 4 | Sign-in gives out app tokens, refresh, volume, upgrade notes, and the documentation below | high |
-| 5 | List and disconnect command, `/revoke` | high |
+| 5 | List and disconnect command, `/revoke`, and their documentation | high |
 
 Number 4 also adds `data` to `.gitignore` and `.dockerignore`, and updates what is no longer true: `ARCHITECTURE.md` (nothing
 on disk, no refresh tokens), `SECURITY.md`, the settings in `README.md` (`DATA_DIR`), and the rule in
 `AGENTS.md` about answering with the access token. The new rule: no answer ever contains `MCP_AUTH_TOKEN`, and an app's
 tokens go only to that app, after its own sign-in or refresh. The owner approves that wording explicitly.
+
+`AGENTS.md` also names the files that guard the whole server. The connection store joins them in number 4, the command and its
+socket in number 5. Number 5 describes the commands in `README.md`, and `SECURITY.md` then says that one app can be disconnected.
 
 The release with this change comes after number 5, so that nobody has to sign in twice.
