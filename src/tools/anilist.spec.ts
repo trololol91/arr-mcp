@@ -1,0 +1,81 @@
+import {describe, expect, it, vi} from 'vitest';
+
+import {currentSeason} from '../services/anilist.js';
+import {fakeFetch, status} from '../testing/fetch.js';
+import type {Call} from '../testing/fetch.js';
+import {runner} from '../testing/tools.js';
+import {anilistTools} from './anilist.js';
+
+const run = runner(anilistTools);
+const full = {
+    id: 1, idMal: 2, title: {romaji: 'Ro', english: 'En'}, episodes: 12, season: 'FALL', seasonYear: 2020,
+    status: 'FINISHED', genres: ['A', 'B', 'C', 'D'], averageScore: 80, description: 'd',
+    studios: {nodes: [{name: 'St'}]}, coverImage: {large: 'https://img.test/1.jpg'}
+};
+const bare = {id: 3, title: {romaji: 'Only'}};
+const answer = (media: unknown[]): Record<string, unknown> => ({
+    'POST /': {data: {Page: {pageInfo: {hasNextPage: true}, media}}}
+});
+const variables = (calls: Call[]): unknown => (calls[0]?.body as {variables: unknown}).variables;
+
+describe('lists', () => {
+    it.each([
+        ['anilist_trending', 'TRENDING_DESC'], ['anilist_popular', 'POPULARITY_DESC'], ['anilist_seasonal', 'POPULARITY_DESC']
+    ])('%s sorts by %s, 50 at most', async (tool, sort) => {
+        const calls = fakeFetch(answer([full, bare]));
+        const list = await run(tool, {perPage: 99});
+        expect(variables(calls)).toMatchObject({page: 1, perPage: 50, sort: [sort]});
+        expect(list).toMatchObject([
+            {anilistId: 1, title: {romaji: 'Ro', english: 'En'}, season: 'FALL 2020', studio: 'St', img: 'https://img.test/1.jpg'},
+            {anilistId: 3, title: {romaji: 'Only', english: null}, episodes: null, season: null, studio: null, img: null}
+        ]);
+    });
+
+    it('search adds the recommendations', async () => {
+        const nodes = [{mediaRecommendation: bare}, {mediaRecommendation: null}];
+        const calls = fakeFetch(answer([{...full, recommendations: {nodes}}, bare]));
+        const list = await run('anilist_search', {query: 'x'}) as {recommendations: unknown[]}[];
+        expect(variables(calls)).toEqual({search: 'x', page: 1, perPage: 10});
+        expect(list.map((m) => m.recommendations.length)).toEqual([1, 0]);
+    });
+});
+
+describe('anilist_ui_page', () => {
+    it.each(['trending', 'popular', 'seasonal', 'search'])('%s gives short items', async (type) => {
+        fakeFetch(answer([full]));
+        await expect(run('anilist_ui_page', {type, page: 2, query: 'x', sort: 'title'})).resolves.toMatchObject({
+            type, page: 2, hasNextPage: true, items: [{id: 1, ro: 'Ro', en: 'En', ep: 12, sc: 80, ss: 'FALL 2020', ge: ['A', 'B', 'C'], su: 'St'}]
+        });
+    });
+
+    it('passes the season and the sort order on', async () => {
+        const calls = fakeFetch(answer([]));
+        await run('anilist_ui_page', {type: 'seasonal', page: 1, season: 'SPRING', year: 2019, sort: 'ep-desc'});
+        expect(variables(calls)).toEqual({season: 'SPRING', year: 2019, page: 1, perPage: 10, sort: ['EPISODES_DESC']});
+    });
+
+    it('refuses a search without a query and an unknown type', async () => {
+        await expect(run('anilist_ui_page', {type: 'search', page: 1})).rejects.toThrow('query is required');
+        await expect(run('anilist_ui_page', {type: 'x', page: 1})).rejects.toThrow('Unknown AniList UI type: x');
+    });
+});
+
+it('removes markup from a description', async () => {
+    fakeFetch({'POST /': {data: {Media: {description: 'a<br><i>b</i>'}}}});
+    await expect(run('anilist_get_description', {id: 1})).resolves.toBe('ab');
+    fakeFetch({'POST /': {data: {Media: {description: null}}}});
+    await expect(run('anilist_get_description', {id: 1})).resolves.toBe('');
+});
+
+it('reports errors from AniList, also those in a 200 answer', async () => {
+    fakeFetch({'POST /': status(429, 'slow down')});
+    await expect(run('anilist_trending')).rejects.toThrow('AniList API error 429: slow down');
+    fakeFetch({'POST /': {data: null, errors: [{message: 'a'}, {message: 'b'}]}});
+    await expect(run('anilist_trending')).rejects.toThrow('a; b');
+});
+
+it.each([['01', 'WINTER'], ['04', 'SPRING'], ['09', 'SUMMER'], ['10', 'FALL']])('month %s is %s', (month, season) => {
+    vi.useFakeTimers({toFake: ['Date'], now: new Date(`2026-${month}-15T12:00:00Z`)});
+    expect(currentSeason()).toEqual({season, year: 2026});
+    vi.useRealTimers();
+});

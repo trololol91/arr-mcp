@@ -2,6 +2,7 @@ import {McpServer} from '@modelcontextprotocol/sdk/server/mcp.js';
 import {registerAppTool, registerAppResource, RESOURCE_MIME_TYPE} from '@modelcontextprotocol/ext-apps/server';
 import {z} from 'zod';
 import {readFileSync} from 'node:fs';
+import {createRequire} from 'node:module';
 import {fileURLToPath} from 'node:url';
 import {join, dirname} from 'node:path';
 
@@ -24,6 +25,8 @@ export const ALL_TOOLS: ToolModule[] = [
     ...anilistTools,
     ...tmdbTools
 ];
+
+const {version} = createRequire(import.meta.url)('../package.json') as {version: string};
 
 // +2 release browsers, +12 tmdb discover, +4 anilist
 export const TOOL_COUNT = ALL_TOOLS.length + 18;
@@ -59,7 +62,7 @@ const toZodShape = (schema: ToolInputSchema): Record<string, z.ZodTypeAny> => {
 };
 
 export const createMcpServer = (): McpServer => {
-    const server = new McpServer({name: 'arr-mcp', version: '0.1.0'});
+    const server = new McpServer({name: 'arr-mcp', version});
 
     for (const t of ALL_TOOLS) {
         server.registerTool(t.name, {

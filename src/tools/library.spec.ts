@@ -1,0 +1,118 @@
+import {describe, expect, it} from 'vitest';
+
+import {fakeFetch, writes} from '../testing/fetch.js';
+import {runner} from '../testing/tools.js';
+import {radarrTools} from './radarr.js';
+import {sonarrTools} from './sonarr.js';
+
+const run = runner([...sonarrTools, ...radarrTools]);
+const setup = {
+    'GET /api/v3/tag': [{id: 1, label: 'Local'}, {id: 2, label: 'other'}],
+    'GET /api/v3/qualityprofile': [{id: 4}, {id: 5}],
+    'GET /api/v3/rootfolder': [{path: '/tv'}]
+};
+const seasons = [0, 1, 2, 3].map((seasonNumber) => ({seasonNumber, monitored: seasonNumber === 2}));
+const series = {id: 9, monitored: true, seasons};
+
+describe('sonarr_get_episode', () => {
+    it('finds the episode or says which one is missing', async () => {
+        fakeFetch({'GET /api/v3/episode?seriesId=9&seasonNumber=1': [{id: 7, episodeNumber: 2}]});
+        await expect(run('sonarr_get_episode', {seriesId: 9, season: 1, episode: 2})).resolves.toEqual({id: 7, episodeNumber: 2});
+        await expect(run('sonarr_get_episode', {seriesId: 9, season: 1, episode: 3})).rejects.toThrow('S01E03 not found');
+    });
+});
+
+describe('adding', () => {
+    it('adds a series with the first profile and folder', async () => {
+        const calls = fakeFetch({...setup, 'POST /api/v3/series': {id: 9}});
+        await run('sonarr_add_series', {tvdbId: 3, title: 'T', tags: ['local']});
+        expect(writes(calls)[0]?.body).toMatchObject({
+            tvdbId: 3, qualityProfileId: 4, rootFolderPath: '/tv', tags: [1],
+            addOptions: {searchForMissingEpisodes: true, monitor: 'all'}
+        });
+    });
+
+    it('monitors only the seasons asked for', async () => {
+        const calls = fakeFetch({...setup, 'GET /api/v3/series/lookup?term=tvdb:3': [{seasons}], 'POST /api/v3/series': {}});
+        await run('sonarr_add_series', {tvdbId: 3, title: 'T', tags: [], seasons: [1, 3], qualityProfileId: 8, rootFolderPath: '/x'});
+        const body = writes(calls)[0]?.body as typeof series;
+        expect(body.seasons.map((s) => s.monitored)).toEqual([false, true, false, true]);
+        expect(body).toMatchObject({qualityProfileId: 8, rootFolderPath: '/x', addOptions: {monitor: 'none'}});
+    });
+
+    it('adds a movie, with or without a search', async () => {
+        const calls = fakeFetch({...setup, 'POST /api/v3/movie': {}});
+        await run('radarr_add_movie', {tmdbId: 3, title: 'M', tags: ['OTHER'], searchOnAdd: false});
+        expect(writes(calls)[0]?.body).toMatchObject({
+            tmdbId: 3, tags: [2], rootFolderPath: '/tv', addOptions: {searchForMovie: false}
+        });
+    });
+
+    it.each(['sonarr_add_series', 'radarr_add_movie'])('%s adds nothing when something is missing', async (tool) => {
+        const args = {title: 'T', tags: ['nope']};
+        const calls = fakeFetch(setup);
+        await expect(run(tool, args)).rejects.toThrow('tag: "nope". Available: Local, other');
+        fakeFetch({...setup, 'GET /api/v3/qualityprofile': []});
+        await expect(run(tool, args)).rejects.toThrow('No quality profiles');
+        fakeFetch({...setup, 'GET /api/v3/rootfolder': []});
+        await expect(run(tool, args)).rejects.toThrow('No root folders');
+        expect(writes(calls)).toEqual([]);
+    });
+});
+
+describe('updating', () => {
+    it.each([['sonarr_update_series', 'seriesId', 'series'], ['radarr_update_movie', 'movieId', 'movie']])('%s changes only what was given', async (tool, id, path) => {
+        const routes = {...setup, [`GET /api/v3/${path}/9`]: {id: 9, monitored: true, path: '/old', tags: [2]}, [`PUT /api/v3/${path}/9`]: {}};
+        const calls = fakeFetch(routes);
+        await run(tool, {[id]: 9, monitored: false});
+        await run(tool, {[id]: 9, tags: ['local'], path: '/new', qualityProfileId: 5, minimumAvailability: 'released'});
+        const [first, second] = writes(calls);
+        expect(first?.body).toEqual({id: 9, monitored: false, path: '/old', tags: [2]});
+        expect(second?.body).toMatchObject({monitored: true, path: '/new', tags: [1], qualityProfileId: 5});
+        await expect(run(tool, {[id]: 9, tags: ['nope']})).rejects.toThrow('Unknown');
+        expect(writes(calls)).toHaveLength(2);
+    });
+});
+
+interface Monitoring {monitored: boolean; seasons: boolean[]}
+
+describe('sonarr_remove_series', () => {
+    const put = async (args: Record<string, unknown>): Promise<Monitoring> => {
+        const calls = fakeFetch({'GET /api/v3/series/9': series, 'PUT /api/v3/series/9': {}});
+        await run('sonarr_remove_series', {seriesId: 9, ...args});
+        expect(writes(calls).map((c) => c.method)).toEqual(['PUT']);   // nothing is deleted
+        const body = writes(calls)[0]?.body as typeof series;
+        return {monitored: body.monitored, seasons: body.seasons.map((s) => s.monitored)};
+    };
+
+    it.each([
+        ['all', true, [true, true, true, true]],
+        ['none', false, [false, false, false, false]],
+        ['first', true, [false, true, false, false]],
+        ['latest', true, [false, false, false, true]],
+        ['future', true, [false, false, false, false]],
+        ['existing', true, [false, false, true, false]]
+    ])('preset %s changes monitoring and deletes nothing', async (monitor, monitored, wanted) => {
+        await expect(put({monitor})).resolves.toEqual({monitored, seasons: wanted});
+    });
+
+    it('changes one season', async () => {
+        await expect(put({monitor: 'none', seasonNumber: 2})).resolves.toEqual({monitored: true, seasons: [false, false, false, false]});
+        await expect(put({monitor: 'all', seasonNumber: 1})).resolves.toEqual({monitored: true, seasons: [false, true, true, false]});
+    });
+
+    it('deletes the files of one season only', async () => {
+        const list = 'GET /api/v3/episodefile?seriesId=9&seasonNumber=2';
+        const calls = fakeFetch({[list]: [{id: 5}, {id: 6}], 'DELETE /api/v3/episodefile/bulk': null});
+        await expect(run('sonarr_remove_series', {seriesId: 9, seasonNumber: 2})).resolves.toEqual({message: 'Deleted 2 file(s) for season 2'});
+        expect(writes(calls).map((c) => c.body)).toEqual([{episodeFileIds: [5, 6]}]);
+        fakeFetch({[list]: []});
+        await expect(run('sonarr_remove_series', {seriesId: 9, seasonNumber: 2})).resolves.toEqual({message: 'No files found for that season'});
+    });
+
+    it('removes the whole series, keeping the files when asked', async () => {
+        const calls = fakeFetch({'DELETE /api/v3/series/9': null});
+        await run('sonarr_remove_series', {seriesId: 9, deleteFiles: false});
+        expect(calls[0]?.path).toBe('/api/v3/series/9?deleteFiles=false&addImportListExclusion=false');
+    });
+});
