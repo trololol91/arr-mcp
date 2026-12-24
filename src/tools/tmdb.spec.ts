@@ -45,6 +45,19 @@ describe('tmdb_discover_movie', () => {
         });
     });
 
+    it('refuses an unknown genre or provider and lists the valid ones', async () => {
+        const many = Array.from({length: 45}, (_, i) => (
+            {provider_id: i, provider_name: `P${i}`}
+        ));
+        const calls = fakeFetch({...lists, 'GET /3/watch/providers/movie': {results: many}});
+        const search = (args: object): Promise<unknown> => run('tmdb_discover_movie', {...args});
+        await expect(search({genres: ['Action', 'Acton']})).rejects.toThrow('Unknown movie genre: "Acton". Valid: Action, Drama');
+        await expect(search({exclude_genres: ['x']})).rejects.toThrow('Unknown movie genre: "x"');
+        await expect(search({watch_providers: ['Netflx'], watch_region: 'CA'}))
+            .rejects.toThrow(/^Unknown .* in CA: "Netflx"\. Valid: P0, .*, P39, and 5 more$/);
+        expect(calls.some((c) => c.path.startsWith('/3/discover'))).toBe(false);
+    });
+
     it('names the genres and asks for the list only once', async () => {
         const movie = {id: 5, title: 'M', genre_ids: [1, 99], overview: 'o'};
         const calls = fakeFetch({...lists, 'GET /3/discover/movie': {...empty, results: [movie]}});

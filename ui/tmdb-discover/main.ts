@@ -1,6 +1,6 @@
 import {App, PostMessageTransport} from '@modelcontextprotocol/ext-apps';
 
-import {callTool} from '../call-tool.js';
+import {callTool, readResult} from '../call-tool.js';
 
 interface DiscoverItem {
     mid: number;
@@ -270,8 +270,9 @@ const refetchFiltered = async (): Promise<void> => {
         grid.innerHTML = '';
         renderCards(data.items, grid);
         updateFooter();
-    } catch {
-        if (grid) grid.innerHTML = '<div style="color:var(--error)">Failed to load</div>';
+    } catch (err: unknown) {
+        const msg = err instanceof Error ? err.message : String(err);
+        grid.innerHTML = `<div style="color:var(--error)">Failed to load: ${escHtml(msg)}</div>`;
     }
 };
 
@@ -311,8 +312,7 @@ app.ontoolinput = (params) => {
 
 app.ontoolresult = (params) => {
     try {
-        const block = params.content[0] as {text?: string} | undefined;
-        const data = JSON.parse(block?.text ?? '{}') as PageData;
+        const data = readResult(params) as PageData;
         currentType = data.type;
         currentPage = data.page;
         totalPages = data.totalPages;

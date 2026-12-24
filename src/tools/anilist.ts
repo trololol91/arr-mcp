@@ -23,7 +23,13 @@ const SORT_MAP: Record<string, string> = {
     'title': 'TITLE_ROMAJI',
     'ep-desc': 'EPISODES_DESC'
 };
-const toGqlSort = (sort?: string): string => SORT_MAP[sort ?? 'score-desc'] ?? 'SCORE_DESC';
+/** The order that makes a list what its name says, used until the user picks another one. */
+const DEFAULT_SORT: Record<string, string> = {
+    trending: 'TRENDING_DESC',
+    popular: 'POPULARITY_DESC'
+};
+const toGqlSort = (type: string, sort = ''): string =>
+    SORT_MAP[sort] ?? DEFAULT_SORT[type] ?? 'SCORE_DESC';
 
 const PAGE_QUERY = (extraFilter = ''): string => `
     query ($page: Int, $perPage: Int, $sort: [MediaSort]) {
@@ -113,13 +119,11 @@ export const fetchAnilistUI = async (
     opts: {page?: number; season?: string; year?: number; query?: string; sort?: string}
 ): Promise<{hasNextPage: boolean; media: AnilistMedia[]}> => {
     const page = opts.page ?? 1;
-    const sort = [toGqlSort(opts.sort)];
+    const sort = [toGqlSort(type, opts.sort)];
     let data: PageResponse;
 
     switch (type) {
         case 'trending':
-            data = await anilistQuery(PAGE_QUERY(), {page, perPage: 10, sort}) as PageResponse;
-            break;
         case 'popular':
             data = await anilistQuery(PAGE_QUERY(), {page, perPage: 10, sort}) as PageResponse;
             break;
@@ -291,7 +295,7 @@ export const anilistTools: ToolModule[] = [
                 query: {type: 'string', description: 'Search query (required for type=search)'},
                 season: {type: 'string', description: 'Override season for type=seasonal (WINTER/SPRING/SUMMER/FALL)'},
                 year: {type: 'number', description: 'Override year for type=seasonal'},
-                sort: {type: 'string', description: 'Sort order: score-desc (default), score-asc, title, ep-desc'}
+                sort: {type: 'string', description: 'Sort order: score-desc, score-asc, title, ep-desc. Default: the list\'s own order (trending, popular), otherwise score-desc'}
             },
             required: ['type', 'page']
         },

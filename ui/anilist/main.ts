@@ -1,6 +1,6 @@
 import {App, PostMessageTransport} from '@modelcontextprotocol/ext-apps';
 
-import {callTool} from '../call-tool.js';
+import {callTool, readResult} from '../call-tool.js';
 
 interface AnilistItem {
     id: number;
@@ -31,13 +31,15 @@ let currentSeason: string | undefined;
 let currentYear: number | undefined;
 let grid: HTMLElement | null = null;
 let allItems: AnilistItem[] = [];
-let currentSort = 'score-desc';
+let currentSort: SortKey = 'score-desc';
 
-type SortKey = 'score-desc' | 'score-asc' | 'title' | 'ep-desc';
+// 'default' is the list's own order, as the server sends it.
+type SortKey = 'default' | 'score-desc' | 'score-asc' | 'title' | 'ep-desc';
 
 const sortItems = (items: AnilistItem[]): AnilistItem[] => {
     return [...items].sort((a, b) => {
-        switch (currentSort as SortKey) {
+        switch (currentSort) {
+            case 'default': return 0;
             case 'score-asc': return (a.sc ?? -1) - (b.sc ?? -1);
             case 'title': return (a.en ?? a.ro).localeCompare(b.en ?? b.ro);
             case 'ep-desc': return (b.ep ?? -1) - (a.ep ?? -1);
@@ -189,14 +191,22 @@ const refetchWithSort = async (): Promise<void> => {
     }
 };
 
+const SORT_BUTTONS: [SortKey, string][] = [
+    ['score-desc', 'Score ↓'], ['score-asc', 'Score ↑'], ['title', 'Title'], ['ep-desc', 'Episodes ↓']
+];
+const OWN_ORDER: Record<string, string> = {trending: 'Trending', popular: 'Popular'};
+
 const initGrid = (): void => {
+    const ownOrder = OWN_ORDER[currentType];
+    currentSort = ownOrder ? 'default' : 'score-desc';
+    const sorts = [...(ownOrder ? [['default', ownOrder]] : []), ...SORT_BUTTONS];
+    const buttons = sorts.map(([key, label]) =>
+        `<button class="sort-btn${key === currentSort ? ' active' : ''}" data-sort="${key}">${label}</button>`
+    ).join('');
     document.body.innerHTML = `
         <div id="sort-bar">
             <span class="sort-label">Sort:</span>
-            <button class="sort-btn${currentSort === 'score-desc' ? ' active' : ''}" data-sort="score-desc">Score ↓</button>
-            <button class="sort-btn${currentSort === 'score-asc' ? ' active' : ''}" data-sort="score-asc">Score ↑</button>
-            <button class="sort-btn${currentSort === 'title' ? ' active' : ''}" data-sort="title">Title</button>
-            <button class="sort-btn${currentSort === 'ep-desc' ? ' active' : ''}" data-sort="ep-desc">Episodes ↓</button>
+            ${buttons}
         </div>
         <div class="grid"></div>
         <div id="footer"></div>`;
@@ -204,7 +214,7 @@ const initGrid = (): void => {
     document.querySelectorAll<HTMLButtonElement>('button.sort-btn').forEach((btn) => {
         btn.addEventListener('click', () => {
             if (btn.dataset.sort === currentSort) return;
-            currentSort = btn.dataset.sort!;
+            currentSort = btn.dataset.sort as SortKey;
             document.querySelectorAll('button.sort-btn').forEach((b) => b.classList.remove('active'));
             btn.classList.add('active');
             void refetchWithSort();
@@ -250,8 +260,7 @@ app.ontoolinput = (params) => {
 
 app.ontoolresult = (params) => {
     try {
-        const block = params.content[0] as {text?: string} | undefined;
-        const data = JSON.parse(block?.text ?? '{}') as PageData;
+        const data = readResult(params) as PageData;
         currentType = data.type;
         currentPage = data.page;
         hasNextPage = data.hasNextPage;

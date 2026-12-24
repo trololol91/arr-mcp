@@ -20,4 +20,6 @@ renames that heading to the version and starts a new one. Put what someone must 
 - Long descriptions in the discovery pages open without stray quotes and backslashes.
 - A tool called without a required id is refused; it used to ask the service for "undefined".
 - Sign-in limits count per client address when the server is behind a reverse proxy.
+- The AniList pages "Trending" and "Popular" show their own lists; both showed the highest scores.
+- An unknown genre or watch provider is an error that lists the valid names; it used to be ignored.
 - All packages and the Node image updated.

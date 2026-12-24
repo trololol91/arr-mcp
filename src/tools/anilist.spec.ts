@@ -48,6 +48,17 @@ describe('anilist_ui_page', () => {
         });
     });
 
+    it.each([
+        ['trending', 'TRENDING_DESC'], ['popular', 'POPULARITY_DESC'], ['seasonal', 'SCORE_DESC'], ['search', 'SCORE_DESC']
+    ])('%s is sorted by %s until another order is picked', async (type, sort) => {
+        const calls = fakeFetch(answer([]));
+        await run('anilist_ui_page', {type, page: 2, query: 'x'});
+        await run('anilist_ui_page', {type, page: 2, query: 'x', sort: 'default'});
+        await run('anilist_ui_page', {type, page: 2, query: 'x', sort: 'score-asc'});
+        const sorts = calls.map((c) => (c.body as {variables: {sort: string[]}}).variables.sort);
+        expect(sorts).toEqual([[sort], [sort], ['SCORE']]);
+    });
+
     it('passes the season and the sort order on', async () => {
         const calls = fakeFetch(answer([]));
         await run('anilist_ui_page', {type: 'seasonal', page: 1, season: 'SPRING', year: 2019, sort: 'ep-desc'});
