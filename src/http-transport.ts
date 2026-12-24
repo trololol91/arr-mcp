@@ -7,7 +7,7 @@ import {isInitializeRequest} from '@modelcontextprotocol/sdk/types.js';
 import type {McpServer} from '@modelcontextprotocol/sdk/server/mcp.js';
 
 import {createMcpServer, validateAuthToken, TOOL_COUNT} from './server.js';
-import {createOAuthProvider, createAuthorizationCode} from './oauth-provider.js';
+import {createOAuthProvider, finishLogin, isAccessToken} from './oauth-provider.js';
 
 const SESSION_TTL_MS = 30 * 60 * 1000;
 
@@ -36,10 +36,9 @@ export const startHttpServer = async (): Promise<void> => {
     app.use(mcpAuthRouter({provider: oauthProvider, issuerUrl}));
 
     app.post('/oauth/submit', express.urlencoded({extended: false}), (req, res) => {
-        const {token, redirect_uri, code_challenge, state} = req.body as Record<string, string>;
+        const {token, login} = (req.body ?? {}) as Record<string, unknown>;
 
-        const expected = process.env.MCP_AUTH_TOKEN;
-        if (!token || !expected || token !== expected) {
+        if (typeof token !== 'string' || !isAccessToken(token)) {
             res.status(401).type('html').send(`<!DOCTYPE html>
 <html lang="en"><head><meta charset="UTF-8"><title>arr-mcp</title></head>
 <body style="font-family:system-ui;text-align:center;padding:48px;color:#c00">
@@ -48,11 +47,12 @@ export const startHttpServer = async (): Promise<void> => {
             return;
         }
 
-        const code = createAuthorizationCode(code_challenge);
-        const callback = new URL(redirect_uri);
-        callback.searchParams.set('code', code);
-        if (state) callback.searchParams.set('state', state);
-        res.redirect(302, callback.toString());
+        const target = typeof login === 'string' ? finishLogin(login) : null;
+        if (!target) {
+            res.status(400).type('text').send('This login has expired. Start again from the app you are connecting.');
+            return;
+        }
+        res.redirect(302, target);
     });
 
     app.get('/health', (_req, res) => {
