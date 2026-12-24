@@ -185,6 +185,21 @@ describe('/mcp', () => {
         expect((await mcp(almost, {session})).status).toBe(200);
     });
 
+    it('says nothing about internals when a request fails', async () => {
+        const encoded = await fetch(`${base}/mcp`, {
+            method: 'POST',
+            headers: {Authorization: 'Bearer made-up-token', 'Content-Encoding': 'made-up'},
+            body: '{}'
+        });
+        expect(encoded.status).toBe(415);
+        expect(await encoded.json()).toEqual({error: 'Request failed'});
+
+        vi.stubEnv('MCP_AUTH_TOKEN', '');
+        const broken = await mcp(list);
+        expect(broken.status).toBe(500);
+        expect(await broken.json()).toEqual({error: 'Request failed'});
+    });
+
     it('explains requests it cannot use', async () => {
         expect((await mcp('{')).status).toBe(400);
         expect((await mcp('')).status).toBe(400);
