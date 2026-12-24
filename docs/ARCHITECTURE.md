@@ -11,6 +11,7 @@ src/
   server.ts             MCP server (McpServer), tool registry, UI tool registration
   http-transport.ts     Express server, OAuth 2.1 (mcpAuthRouter), /mcp
   oauth-provider.ts     OAuthServerProvider — in-memory clients, logins and codes, login page
+  connection-store.ts   Connected apps and hashes of their tokens in one file (not used yet, see app-tokens-design.md)
   *.spec.ts             Unit tests, next to each module
   testing/              Test helpers: fake fetch, environment, tool runner
   services/

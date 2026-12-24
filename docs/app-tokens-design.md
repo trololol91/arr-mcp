@@ -57,6 +57,9 @@ don't always happen. An app that isn't used for 90 days signs in again.
 - If the old refresh token is used after the 60 seconds, it counts as stolen: the connection is removed and the answer is
   `invalid_grant`. Hashes of old refresh tokens are kept until those tokens would have expired, so this is noticed for the
   full 90 days.
+- A connection has at most 1,000 pairs, so that an app that keeps refreshing can't fill the disk. The next refresh ends the
+  connection, with `invalid_grant` and a line in the log. Old pairs aren't dropped instead: a thief could then refresh until
+  the stolen token is forgotten. Normal use needs about 90 pairs.
 - The previous access token works until its own expiry, unless the connection ends.
 
 **Expired or unknown tokens** always get `401`, with the `WWW-Authenticate` header that points to the sign-in details. An app
@@ -71,7 +74,8 @@ there are no app secrets to store. PKCE and the changing refresh tokens protect 
   Docker ignore. The image sets `/data` and creates that folder, and the compose example gets a named volume.
 - **Hashes:** HMAC-SHA256 of the token, with `MCP_AUTH_TOKEN` as the key. Replacing `MCP_AUTH_TOKEN` therefore still signs
   every app out, as `SECURITY.md` promises. The old entries stay in the list until they expire or are disconnected.
-- **Writing:** to a temporary file, then renamed. A token is sent only after it is saved. The "last used"
+- **Writing:** to a temporary file, then renamed, and both the file and its folder are flushed to disk. If only the folder
+  can't be flushed, that is logged and the change counts as saved. A token is sent only after it is saved. The "last used"
   date in the list is saved at most once an hour; the first use of a new pair is saved at once (see above).
 - **One server per file:** each server makes a random ID at its start and writes it into the file, so the server that started
   last owns the file. The server looks at the ID before each write and every 10 seconds. If it isn't its own, it writes nothing
@@ -88,9 +92,9 @@ there are no app secrets to store. PKCE and the changing refresh tokens protect 
   - If a change can't be saved, that request fails, no token is given out, and the change isn't kept in memory. `/mcp`,
     `/token` and `/revoke` then answer with a temporary server error (5xx), never `401` or `invalid_grant`: an app could throw
     away valid tokens because of those.
-  - Ending a connection is the exception (the command, `/revoke`, a stolen refresh token): the app is blocked at once. The
-    server tries to save it again every 10 seconds until it works, and logs both the failure and the later save. The command
-    says that it isn't saved yet. Only a restart before that brings the app back.
+  - Ending a connection is the exception (the command, `/revoke`, a stolen refresh token, too many pairs): the app is
+    blocked at once. The server tries to save it again every 10 seconds until it works, and logs both the failure and the
+    later save. The command says that it isn't saved yet. Only a restart before that brings the app back.
   - A stolen refresh token always gets a plain `invalid_grant`. That the save failed is only in the log.
   - If only the "last used" date can't be saved, that is logged and the request goes on.
   - If the file is missing or unreadable, the server answers `503` until it can be read again, and doesn't make a new one.
