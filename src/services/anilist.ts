@@ -1,16 +1,20 @@
-const ANILIST_URL = 'https://graphql.anilist.co';
+// ANILIST_URL is only for the end-to-end tests, which use a stand-in.
+const baseUrl = (): string => process.env.ANILIST_URL ?? 'https://graphql.anilist.co';
 
-export const anilistQuery = async (query: string, variables: Record<string, unknown> = {}): Promise<unknown> => {
-    const res = await fetch(ANILIST_URL, {
+export const anilistQuery = async (
+    query: string,
+    variables: Record<string, unknown> = {}
+): Promise<unknown> => {
+    const res = await fetch(baseUrl(), {
         method: 'POST',
         headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
-        body: JSON.stringify({query, variables}),
+        body: JSON.stringify({query, variables})
     });
     if (!res.ok) {
         const text = await res.text();
         throw new Error(`AniList API error ${res.status}: ${text}`);
     }
-    const json = await res.json() as {data: unknown; errors?: Array<{message: string}>};
+    const json = await res.json() as {data: unknown; errors?: {message: string}[]};
     if (json.errors?.length) throw new Error(json.errors.map((e) => e.message).join('; '));
     return json.data;
 };

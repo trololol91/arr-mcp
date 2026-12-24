@@ -12,7 +12,7 @@ for (const app of apps) {
         build: {
             rollupOptions: {input: resolve(root, `ui/${app}/index.html`)},
             outDir: resolve(root, `dist/ui/${app}`),
-            emptyOutDir: true,
-        },
+            emptyOutDir: true
+        }
     });
 }

@@ -1,0 +1,11 @@
+.env
+*.env
+*.env.local
+*.bak*
+node_modules
+dist
+coverage
+test-results
+.git
+.github
+.husky

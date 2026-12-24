@@ -1,45 +1,43 @@
-name: Release
-
+# Publishes a release when a tag vX.Y.Z is pushed (README, "Releases"). `verify` tests the tagged commit;
+# `publish` then waits until the owner approves it, because the `release` environment requires the owner's review.
+# Without that setting in the repository nothing would wait: check it before the first tag.
+name: release
 on:
   push:
-    tags:
-      - 'v*.*.*'
-
-env:
-  REGISTRY: ghcr.io
-  IMAGE_NAME: ${{ github.repository }}
-
+    tags: ['v*']
+permissions:
+  contents: read
 jobs:
-  docker:
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      packages: write
-
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-
-      - name: Log in to GHCR
-        uses: docker/login-action@v3
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
         with:
-          registry: ${{ env.REGISTRY }}
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Extract metadata
-        id: meta
-        uses: docker/metadata-action@v5
+          fetch-depth: 0
+          persist-credentials: false
+      - name: only a commit of main is released
+        run: git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+      - run: ./scripts/release.sh check "$GITHUB_REF_NAME"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce   # v7.2.0
         with:
-          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
-          tags: |
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
-            type=semver,pattern={{major}}
+          node-version-file: .nvmrc
+      - run: ./scripts/ci.sh
+      - run: ./scripts/e2e.sh
 
-      - name: Build and push
-        uses: docker/build-push-action@v6
+  publish:
+    needs: verify
+    environment: release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write   # the GitHub release
+      packages: write   # the image
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
         with:
-          context: .
-          push: true
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
+          persist-credentials: false
+      - run: ./scripts/release.sh build "$GITHUB_REF_NAME"
+      - run: ./scripts/release.sh publish "$GITHUB_REF_NAME"
+        env:
+          GH_TOKEN: ${{ github.token }}

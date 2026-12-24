@@ -21,11 +21,11 @@ const SORT_MAP: Record<string, string> = {
     'score-desc': 'SCORE_DESC',
     'score-asc': 'SCORE',
     'title': 'TITLE_ROMAJI',
-    'ep-desc': 'EPISODES_DESC',
+    'ep-desc': 'EPISODES_DESC'
 };
 const toGqlSort = (sort?: string): string => SORT_MAP[sort ?? 'score-desc'] ?? 'SCORE_DESC';
 
-const PAGE_QUERY = (extraFilter = '') => `
+const PAGE_QUERY = (extraFilter = ''): string => `
     query ($page: Int, $perPage: Int, $sort: [MediaSort]) {
         Page(page: $page, perPage: $perPage) {
             pageInfo { hasNextPage }
@@ -58,28 +58,43 @@ const SEARCH_SIMPLE_QUERY = `
     }
 `;
 
-type PageResponse = {Page: {pageInfo: {hasNextPage: boolean}; media: Record<string, unknown>[]}};
+interface Recommendations {nodes: {mediaRecommendation: Record<string, unknown>}[]}
 
-const formatMedia = (m: Record<string, unknown>) => ({
-    anilistId: m['id'],
-    malId: m['idMal'],
+interface PageResponse {Page: {pageInfo: {hasNextPage: boolean}; media: Record<string, unknown>[]}}
+
+export interface AnilistMedia {
+    anilistId: unknown;
+    malId: unknown;
+    title: {romaji: string | undefined; english: string | null};
+    episodes: unknown;
+    season: string | null;
+    status: unknown;
+    genres: unknown;
+    score: unknown;
+    studio: string | null;
+    description: string | null;
+    img: string | null;
+}
+
+const formatMedia = (m: Record<string, unknown>): AnilistMedia => ({
+    anilistId: m.id,
+    malId: m.idMal,
     title: {
-        romaji: (m['title'] as Record<string, string>)['romaji'],
-        english: (m['title'] as Record<string, string | null>)['english'] ?? null,
+        romaji: (m.title as Record<string, string>).romaji,
+        english: (m.title as Record<string, string | null>).english ?? null
     },
-    episodes: m['episodes'] ?? null,
-    season: m['season'] ? `${m['season'] as string} ${m['seasonYear'] as number}` : null,
-    status: m['status'],
-    genres: m['genres'],
-    score: m['averageScore'] ?? null,
-    studio: ((m['studios'] as {nodes: Array<{name: string}>})?.nodes?.[0])?.name ?? null,
-    description: m['description'] ? String(m['description']).replace(/<[^>]+>/g, '').slice(0, 300) : null,
-    img: (m['coverImage'] as {large?: string} | undefined)?.large ?? null,
+    episodes: m.episodes ?? null,
+    season: m.season ? `${m.season as string} ${m.seasonYear as number}` : null,
+    status: m.status,
+    genres: m.genres,
+    score: m.averageScore ?? null,
+    studio: ((m.studios as {nodes: {name: string}[]})?.nodes?.[0])?.name ?? null,
+    description: m.description ? (m.description as string).replace(/<[^>]+>/g, '').slice(0, 300) : null,
+    img: (m.coverImage as {large?: string} | undefined)?.large ?? null
 });
 
-export type AnilistMedia = ReturnType<typeof formatMedia>;
-
-export const trimAnilistItem = (m: AnilistMedia) => ({
+/** The same item with short keys, to keep the answer small. */
+export const trimAnilistItem = (m: AnilistMedia): Record<string, unknown> => ({
     id: m.anilistId,
     ro: m.title.romaji,
     en: m.title.english ?? null,
@@ -90,7 +105,7 @@ export const trimAnilistItem = (m: AnilistMedia) => ({
     ge: ((m.genres as string[]) ?? []).slice(0, 3),
     su: m.studio ?? null,
     dsc: m.description ?? null,
-    img: m.img ?? null,
+    img: m.img ?? null
 });
 
 export const fetchAnilistUI = async (
@@ -113,13 +128,15 @@ export const fetchAnilistUI = async (
             data = await anilistQuery(SEASONAL_QUERY, {
                 season: opts.season ?? defSeason,
                 year: opts.year ?? defYear,
-                page, perPage: 10, sort,
+                page, perPage: 10, sort
             }) as PageResponse;
             break;
         }
         case 'search': {
             if (!opts.query) throw new Error('query is required for type=search');
-            data = await anilistQuery(SEARCH_SIMPLE_QUERY, {search: opts.query, page, perPage: 10, sort}) as PageResponse;
+            data = await anilistQuery(SEARCH_SIMPLE_QUERY, {
+                search: opts.query, page, perPage: 10, sort
+            }) as PageResponse;
             break;
         }
         default:
@@ -142,9 +159,9 @@ export const anilistTools: ToolModule[] = [
         },
         handle: async (args) => {
             const data = await anilistQuery(PAGE_QUERY(), {
-                page: (args['page'] as number | undefined) ?? 1,
-                perPage: Math.min((args['perPage'] as number | undefined) ?? 20, 50),
-                sort: ['TRENDING_DESC'],
+                page: (args.page) ?? 1,
+                perPage: Math.min((args.perPage as number | undefined) ?? 20, 50),
+                sort: ['TRENDING_DESC']
             }) as PageResponse;
             return data.Page.media.map(formatMedia);
         }
@@ -161,9 +178,9 @@ export const anilistTools: ToolModule[] = [
         },
         handle: async (args) => {
             const data = await anilistQuery(PAGE_QUERY(), {
-                page: (args['page'] as number | undefined) ?? 1,
-                perPage: Math.min((args['perPage'] as number | undefined) ?? 20, 50),
-                sort: ['POPULARITY_DESC'],
+                page: (args.page) ?? 1,
+                perPage: Math.min((args.perPage as number | undefined) ?? 20, 50),
+                sort: ['POPULARITY_DESC']
             }) as PageResponse;
             return data.Page.media.map(formatMedia);
         }
@@ -183,11 +200,11 @@ export const anilistTools: ToolModule[] = [
         handle: async (args) => {
             const {season: defaultSeason, year: defaultYear} = currentSeason();
             const data = await anilistQuery(SEASONAL_QUERY, {
-                season: (args['season'] as string | undefined) ?? defaultSeason,
-                year: (args['year'] as number | undefined) ?? defaultYear,
-                page: (args['page'] as number | undefined) ?? 1,
-                perPage: Math.min((args['perPage'] as number | undefined) ?? 20, 50),
-                sort: ['POPULARITY_DESC'],
+                season: (args.season) ?? defaultSeason,
+                year: (args.year) ?? defaultYear,
+                page: (args.page) ?? 1,
+                perPage: Math.min((args.perPage as number | undefined) ?? 20, 50),
+                sort: ['POPULARITY_DESC']
             }) as PageResponse;
             return data.Page.media.map(formatMedia);
         }
@@ -232,17 +249,17 @@ export const anilistTools: ToolModule[] = [
                     }
                 }
             `, {
-                search: args['query'],
-                page: (args['page'] as number | undefined) ?? 1,
-                perPage: Math.min((args['perPage'] as number | undefined) ?? 10, 50),
-            }) as PageResponse & {Page: {media: Array<Record<string, unknown> & {recommendations: {nodes: Array<{mediaRecommendation: Record<string, unknown>}>}}> }};
+                search: args.query,
+                page: (args.page) ?? 1,
+                perPage: Math.min((args.perPage as number | undefined) ?? 10, 50)
+            }) as PageResponse;
 
-            return (data.Page.media as Array<Record<string, unknown>>).map((m) => ({
+            return (data.Page.media).map((m) => ({
                 ...formatMedia(m),
-                recommendations: ((m['recommendations'] as {nodes: Array<{mediaRecommendation: Record<string, unknown>}>})?.nodes ?? [])
+                recommendations: ((m.recommendations as Recommendations | undefined)?.nodes ?? [])
                     .map((n) => n.mediaRecommendation)
                     .filter(Boolean)
-                    .map(formatMedia),
+                    .map(formatMedia)
             }));
         }
     },
@@ -259,7 +276,7 @@ export const anilistTools: ToolModule[] = [
         handle: async (args) => {
             const data = await anilistQuery(`
                 query ($id: Int) { Media(id: $id) { description(asHtml: false) } }
-            `, {id: args['id']}) as {Media: {description?: string | null}};
+            `, {id: args.id}) as {Media: {description?: string | null}};
             return (data.Media.description ?? '').replace(/<[^>]+>/g, '');
         }
     },
@@ -274,22 +291,23 @@ export const anilistTools: ToolModule[] = [
                 query: {type: 'string', description: 'Search query (required for type=search)'},
                 season: {type: 'string', description: 'Override season for type=seasonal (WINTER/SPRING/SUMMER/FALL)'},
                 year: {type: 'number', description: 'Override year for type=seasonal'},
-                sort: {type: 'string', description: 'Sort order: score-desc (default), score-asc, title, ep-desc'},
+                sort: {type: 'string', description: 'Sort order: score-desc (default), score-asc, title, ep-desc'}
             },
             required: ['type', 'page']
         },
         handle: async (args) => {
             const {hasNextPage, media} = await fetchAnilistUI(
-                args['type'] as string,
+                args.type as string,
                 {
-                    page: args['page'] as number,
-                    query: args['query'] as string | undefined,
-                    season: args['season'] as string | undefined,
-                    year: args['year'] as number | undefined,
-                    sort: args['sort'] as string | undefined,
+                    page: args.page as number,
+                    query: args.query as string | undefined,
+                    season: args.season as string | undefined,
+                    year: args.year as number | undefined,
+                    sort: args.sort as string | undefined
                 }
             );
-            return {type: args['type'], page: args['page'], hasNextPage, items: media.map(trimAnilistItem)};
+            const items = media.map(trimAnilistItem);
+            return {type: args.type, page: args.page, hasNextPage, items};
         }
-    },
+    }
 ];

@@ -1,4 +1,5 @@
 import {sonarrGet, sonarrPost, sonarrPut, sonarrDelete} from '../services/sonarr.js';
+import {text} from './args.js';
 import type {ToolModule} from './types.js';
 
 export const sonarrTools: ToolModule[] = [
@@ -10,7 +11,7 @@ export const sonarrTools: ToolModule[] = [
             properties: {term: {type: 'string', description: 'Series title to search for'}},
             required: ['term']
         },
-        handle: async (args) => sonarrGet(`/series/lookup?term=${encodeURIComponent(String(args['term']))}`)
+        handle: async (args) => sonarrGet(`/series/lookup?term=${encodeURIComponent(String(args.term))}`)
     },
     {
         name: 'sonarr_get_episode',
@@ -25,11 +26,11 @@ export const sonarrTools: ToolModule[] = [
             required: ['seriesId', 'season', 'episode']
         },
         handle: async (args) => {
-            const episodes = await sonarrGet(`/episode?seriesId=${args['seriesId']}&seasonNumber=${args['season']}`) as unknown[];
-            const ep = (episodes as Array<{episodeNumber: number}>).find(
-                (e) => e.episodeNumber === args['episode']
+            const episodes = await sonarrGet(`/episode?seriesId=${text(args.seriesId)}&seasonNumber=${text(args.season)}`) as unknown[];
+            const ep = (episodes as {episodeNumber: number}[]).find(
+                (e) => e.episodeNumber === args.episode
             );
-            if (!ep) throw new Error(`Episode S${String(args['season']).padStart(2, '0')}E${String(args['episode']).padStart(2, '0')} not found`);
+            if (!ep) throw new Error(`Episode S${String(args.season).padStart(2, '0')}E${String(args.episode).padStart(2, '0')} not found`);
             return ep;
         }
     },
@@ -41,7 +42,7 @@ export const sonarrTools: ToolModule[] = [
             properties: {episodeId: {type: 'number', description: 'Episode id from sonarr_get_episode'}},
             required: ['episodeId']
         },
-        handle: async (args) => sonarrGet(`/history?episodeId=${args['episodeId']}&pageSize=20`)
+        handle: async (args) => sonarrGet(`/history?episodeId=${text(args.episodeId)}&pageSize=20`)
     },
     {
         name: 'sonarr_delete_episode_file',
@@ -51,7 +52,7 @@ export const sonarrTools: ToolModule[] = [
             properties: {episodeFileId: {type: 'number', description: 'Episode file id from sonarr_get_episode (episodeFileId field)'}},
             required: ['episodeFileId']
         },
-        handle: async (args) => sonarrDelete(`/episodefile/${args['episodeFileId']}`)
+        handle: async (args) => sonarrDelete(`/episodefile/${text(args.episodeFileId)}`)
     },
     {
         name: 'sonarr_search_episode',
@@ -61,7 +62,7 @@ export const sonarrTools: ToolModule[] = [
             properties: {episodeId: {type: 'number', description: 'Episode id from sonarr_get_episode'}},
             required: ['episodeId']
         },
-        handle: async (args) => sonarrPost('/command', {name: 'EpisodeSearch', episodeIds: [args['episodeId']]})
+        handle: async (args) => sonarrPost('/command', {name: 'EpisodeSearch', episodeIds: [args.episodeId]})
     },
     {
         name: 'sonarr_blocklist_release',
@@ -71,7 +72,7 @@ export const sonarrTools: ToolModule[] = [
             properties: {historyId: {type: 'number', description: 'History record id from sonarr_get_episode_history'}},
             required: ['historyId']
         },
-        handle: async (args) => sonarrPost(`/history/failed/${args['historyId']}`, {})
+        handle: async (args) => sonarrPost(`/history/failed/${text(args.historyId)}`, {})
     },
     {
         name: 'sonarr_get_release_profiles',
@@ -92,7 +93,7 @@ export const sonarrTools: ToolModule[] = [
         handle: async (args) => sonarrPost('/releaseprofile', {
             enabled: true,
             required: [],
-            ignored: [args['ignored']],
+            ignored: [args.ignored],
             indexerId: 0,
             tags: []
         })
@@ -105,7 +106,7 @@ export const sonarrTools: ToolModule[] = [
             properties: {profileId: {type: 'number', description: 'Profile id from sonarr_get_release_profiles'}},
             required: ['profileId']
         },
-        handle: async (args) => sonarrDelete(`/releaseprofile/${args['profileId']}`)
+        handle: async (args) => sonarrDelete(`/releaseprofile/${text(args.profileId)}`)
     },
     {
         name: 'sonarr_get_queue',
@@ -124,7 +125,8 @@ export const sonarrTools: ToolModule[] = [
         },
         handle: async (args) => {
             const start = new Date().toISOString();
-            const end = new Date(Date.now() + ((args['days'] as number | undefined) ?? 7) * 86400000).toISOString();
+            const days = (args.days as number | undefined) ?? 7;
+            const end = new Date(Date.now() + days * 86400000).toISOString();
             return sonarrGet(`/calendar?start=${start}&end=${end}`);
         }
     },
@@ -137,7 +139,7 @@ export const sonarrTools: ToolModule[] = [
                 pageSize: {type: 'number', description: 'Number of results (default 20)'}
             }
         },
-        handle: async (args) => sonarrGet(`/wanted/missing?pageSize=${(args['pageSize'] as number | undefined) ?? 20}&sortKey=airDateUtc&sortDir=desc`)
+        handle: async (args) => sonarrGet(`/wanted/missing?pageSize=${(args.pageSize as number | undefined) ?? 20}&sortKey=airDateUtc&sortDir=desc`)
     },
     {
         name: 'sonarr_get_health',
@@ -162,7 +164,7 @@ export const sonarrTools: ToolModule[] = [
         },
         handle: async (args) => {
             const body: Record<string, unknown> = {name: 'RefreshSeries'};
-            if (args['seriesId'] !== undefined) body['seriesId'] = args['seriesId'];
+            if (args.seriesId !== undefined) body.seriesId = args.seriesId;
             return sonarrPost('/command', body);
         }
     },
@@ -176,7 +178,7 @@ export const sonarrTools: ToolModule[] = [
             },
             required: ['seriesId']
         },
-        handle: async (args) => sonarrGet(`/series/${args['seriesId']}`)
+        handle: async (args) => sonarrGet(`/series/${text(args.seriesId)}`)
     },
     {
         name: 'sonarr_update_series',
@@ -193,20 +195,24 @@ export const sonarrTools: ToolModule[] = [
             required: ['seriesId']
         },
         handle: async (args) => {
-            const series = await sonarrGet(`/series/${args['seriesId']}`) as Record<string, unknown>;
-            if (args['qualityProfileId'] !== undefined) series['qualityProfileId'] = args['qualityProfileId'];
-            if (args['monitored'] !== undefined) series['monitored'] = args['monitored'];
-            if (args['path'] !== undefined) series['path'] = args['path'];
-            if (args['tags'] !== undefined) {
-                const tagLabels = args['tags'] as string[];
-                const allTags = await sonarrGet('/tag') as Array<{id: number; label: string}>;
-                series['tags'] = tagLabels.map((label) => {
-                    const match = allTags.find((t) => t.label.toLowerCase() === label.toLowerCase());
+            const series = await sonarrGet(`/series/${text(args.seriesId)}`) as Record<string, unknown>;
+            if (args.qualityProfileId !== undefined) {
+                series.qualityProfileId = args.qualityProfileId;
+            }
+            if (args.monitored !== undefined) series.monitored = args.monitored;
+            if (args.path !== undefined) series.path = args.path;
+            if (args.tags !== undefined) {
+                const tagLabels = args.tags as string[];
+                const allTags = await sonarrGet('/tag') as {id: number; label: string}[];
+                series.tags = tagLabels.map((label) => {
+                    const match = allTags.find(
+                        (t) => t.label.toLowerCase() === label.toLowerCase()
+                    );
                     if (!match) throw new Error(`Unknown Sonarr tag: "${label}". Available: ${allTags.map((t) => t.label).join(', ')}`);
                     return match.id;
                 });
             }
-            return sonarrPut(`/series/${args['seriesId'] as number}`, series);
+            return sonarrPut(`/series/${args.seriesId as number}`, series);
         }
     },
     {
@@ -233,41 +239,46 @@ export const sonarrTools: ToolModule[] = [
             required: ['tvdbId', 'title', 'tags']
         },
         handle: async (args) => {
-            let qualityProfileId = args['qualityProfileId'] as number | undefined;
-            let rootFolderPath = args['rootFolderPath'] as string | undefined;
+            let qualityProfileId = args.qualityProfileId as number | undefined;
+            let rootFolderPath = args.rootFolderPath as string | undefined;
             if (!qualityProfileId) {
-                const profiles = await sonarrGet('/qualityprofile') as Array<{id: number}>;
-                if (!profiles.length) throw new Error('No quality profiles found in Sonarr');
-                qualityProfileId = profiles[0].id;
+                const profiles = await sonarrGet('/qualityprofile') as {id: number}[];
+                const [first] = profiles;
+                if (!first) throw new Error('No quality profiles found in Sonarr');
+                qualityProfileId = first.id;
             }
             if (!rootFolderPath) {
-                const folders = await sonarrGet('/rootfolder') as Array<{path: string}>;
-                if (!folders.length) throw new Error('No root folders found in Sonarr');
-                rootFolderPath = folders[0].path;
+                const folders = await sonarrGet('/rootfolder') as {path: string}[];
+                const [first] = folders;
+                if (!first) throw new Error('No root folders found in Sonarr');
+                rootFolderPath = first.path;
             }
 
-            const tagLabels = args['tags'] as string[];
-            const allTags = await sonarrGet('/tag') as Array<{id: number; label: string}>;
+            const tagLabels = args.tags as string[];
+            const allTags = await sonarrGet('/tag') as {id: number; label: string}[];
             const tagIds = tagLabels.map((label) => {
                 const match = allTags.find((t) => t.label.toLowerCase() === label.toLowerCase());
                 if (!match) throw new Error(`Unknown Sonarr tag: "${label}". Available: ${allTags.map((t) => t.label).join(', ')}`);
                 return match.id;
             });
 
-            const specificSeasons = args['seasons'] as number[] | undefined;
-            const monitorPreset = specificSeasons ? 'none' : ((args['monitor'] as string | undefined) ?? 'all');
+            const specificSeasons = args.seasons as number[] | undefined;
+            const monitorPreset = specificSeasons ? 'none' : ((args.monitor as string | undefined) ?? 'all');
 
-            let seasonsPayload: Array<{seasonNumber: number; monitored: boolean}> | undefined;
+            let seasonsPayload: {seasonNumber: number; monitored: boolean}[] | undefined;
             if (specificSeasons) {
-                const lookup = await sonarrGet(`/series/lookup?term=tvdb:${args['tvdbId'] as number}`) as Array<{seasons: Array<{seasonNumber: number}>}>;
+                const lookup = await sonarrGet(`/series/lookup?term=tvdb:${args.tvdbId as number}`) as {seasons: {seasonNumber: number}[]}[];
                 const allSeasons = lookup[0]?.seasons ?? [];
                 const wanted = new Set(specificSeasons);
-                seasonsPayload = allSeasons.map((s) => ({seasonNumber: s.seasonNumber, monitored: wanted.has(s.seasonNumber)}));
+                seasonsPayload = allSeasons.map((s) => ({
+                    seasonNumber: s.seasonNumber,
+                    monitored: wanted.has(s.seasonNumber)
+                }));
             }
 
             return sonarrPost('/series', {
-                tvdbId: args['tvdbId'],
-                title: args['title'],
+                tvdbId: args.tvdbId,
+                title: args.title,
                 qualityProfileId,
                 rootFolderPath,
                 monitored: true,
@@ -275,7 +286,7 @@ export const sonarrTools: ToolModule[] = [
                 tags: tagIds,
                 ...(seasonsPayload ? {seasons: seasonsPayload} : {}),
                 addOptions: {
-                    searchForMissingEpisodes: (args['searchOnAdd'] as boolean | undefined) ?? true,
+                    searchForMissingEpisodes: (args.searchOnAdd as boolean | undefined) ?? true,
                     searchForCutoffUnmetEpisodes: false,
                     monitor: monitorPreset
                 }
@@ -296,25 +307,28 @@ export const sonarrTools: ToolModule[] = [
             required: ['seriesId']
         },
         handle: async (args) => {
-            const seriesId = args['seriesId'] as number;
-            const monitor = args['monitor'] as string | undefined;
-            const seasonNumber = args['seasonNumber'] as number | undefined;
-            const deleteFiles = (args['deleteFiles'] as boolean | undefined) ?? true;
+            const seriesId = args.seriesId as number;
+            const monitor = args.monitor as string | undefined;
+            const seasonNumber = args.seasonNumber as number | undefined;
+            const deleteFiles = (args.deleteFiles as boolean | undefined) ?? true;
 
             if (monitor !== undefined) {
                 // Update monitoring — fetch series, patch seasons/monitored, PUT back
                 const series = await sonarrGet(`/series/${seriesId}`) as Record<string, unknown>;
-                const seasons = (series['seasons'] as Array<{seasonNumber: number; monitored: boolean}>) ?? [];
+                const seasons = (series.seasons ?? []) as {
+                    seasonNumber: number;
+                    monitored: boolean;
+                }[];
 
                 if (seasonNumber !== undefined) {
                     // Unmonitor/remonitor a specific season only
-                    series['seasons'] = seasons.map((s) =>
+                    series.seasons = seasons.map((s) =>
                         s.seasonNumber === seasonNumber ? {...s, monitored: monitor !== 'none'} : s
                     );
                 } else {
                     // Apply preset — mirror what Sonarr does internally for each preset
                     const maxSeason = Math.max(...seasons.map((s) => s.seasonNumber));
-                    series['seasons'] = seasons.map((s) => {
+                    series.seasons = seasons.map((s) => {
                         let monitored: boolean;
                         switch (monitor) {
                             case 'all':      monitored = true; break;
@@ -326,8 +340,8 @@ export const sonarrTools: ToolModule[] = [
                         }
                         return {...s, monitored};
                     });
-                    if (monitor === 'none') series['monitored'] = false;
-                    if (monitor === 'all')  series['monitored'] = true;
+                    if (monitor === 'none') series.monitored = false;
+                    if (monitor === 'all')  series.monitored = true;
                 }
 
                 return sonarrPut(`/series/${seriesId}`, series);
@@ -335,7 +349,7 @@ export const sonarrTools: ToolModule[] = [
 
             if (seasonNumber !== undefined) {
                 // Delete files for the season
-                const files = await sonarrGet(`/episodefile?seriesId=${seriesId}&seasonNumber=${seasonNumber}`) as Array<{id: number}>;
+                const files = await sonarrGet(`/episodefile?seriesId=${seriesId}&seasonNumber=${seasonNumber}`) as {id: number}[];
                 if (!files.length) return {message: 'No files found for that season'};
                 if (deleteFiles) await sonarrDelete('/episodefile/bulk', {episodeFileIds: files.map((f) => f.id)});
                 return {message: `Deleted ${files.length} file(s) for season ${seasonNumber}`};
@@ -358,9 +372,9 @@ export const sonarrTools: ToolModule[] = [
             required: ['queueId']
         },
         handle: async (args) => {
-            const blocklist = (args['blocklist'] as boolean | undefined) ?? false;
-            const skipRedownload = (args['skipRedownload'] as boolean | undefined) ?? false;
-            return sonarrDelete(`/queue/${args['queueId']}?removeFromClient=true&blocklist=${blocklist}&skipRedownload=${skipRedownload}`);
+            const blocklist = (args.blocklist as boolean | undefined) ?? false;
+            const skipRedownload = (args.skipRedownload as boolean | undefined) ?? false;
+            return sonarrDelete(`/queue/${text(args.queueId)}?removeFromClient=true&blocklist=${blocklist}&skipRedownload=${skipRedownload}`);
         }
     },
     {
@@ -374,8 +388,8 @@ export const sonarrTools: ToolModule[] = [
             required: ['episodeId']
         },
         handle: async (args) => {
-            const releases = await sonarrGet(`/release?episodeId=${args['episodeId']}`) as Record<string, unknown>[];
-            return releases.filter((r) => !r['rejected']);
+            const releases = await sonarrGet(`/release?episodeId=${text(args.episodeId)}`) as Record<string, unknown>[];
+            return releases.filter((r) => !r.rejected);
         }
     },
     {
@@ -389,6 +403,6 @@ export const sonarrTools: ToolModule[] = [
             },
             required: ['guid', 'indexerId']
         },
-        handle: async (args) => sonarrPost('/release', {guid: args['guid'], indexerId: args['indexerId']})
+        handle: async (args) => sonarrPost('/release', {guid: args.guid, indexerId: args.indexerId})
     }
 ];

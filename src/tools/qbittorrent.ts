@@ -15,7 +15,7 @@ export const qbtTools: ToolModule[] = [
             }
         },
         handle: async (args) => {
-            const filter = (args['filter'] as string | undefined) ?? 'all';
+            const filter = (args.filter as string | undefined) ?? 'all';
             return qbtGet(`/api/v2/torrents/info?filter=${filter}`);
         }
     },
@@ -32,8 +32,8 @@ export const qbtTools: ToolModule[] = [
         },
         handle: async (args) => {
             const params = new URLSearchParams({
-                hashes: String(args['hash']),
-                deleteFiles: String((args['deleteFiles'] as boolean | undefined) ?? false)
+                hashes: String(args.hash),
+                deleteFiles: String((args.deleteFiles as boolean | undefined) ?? false)
             });
             return qbtPost('/api/v2/torrents/delete', params);
         }
@@ -51,7 +51,7 @@ export const qbtTools: ToolModule[] = [
                 port = parseInt(raw.trim(), 10);
                 if (isNaN(port)) throw new Error(`Invalid port in ${portFile}: ${raw}`);
             } catch (err) {
-                throw new Error(`Could not read gluetun forwarded port: ${String(err)}`);
+                throw new Error(`Could not read gluetun forwarded port: ${String(err)}`, {cause: err});
             }
             const params = new URLSearchParams({
                 json: JSON.stringify({listen_port: port, random_port: false, upnp: false})
@@ -74,10 +74,10 @@ export const qbtTools: ToolModule[] = [
             required: ['url']
         },
         handle: async (args) => {
-            const params = new URLSearchParams({urls: String(args['url'])});
-            if (args['savePath']) params.set('savepath', String(args['savePath']));
-            if (args['category']) params.set('category', String(args['category']));
-            if (args['paused'] === true) params.set('paused', 'true');
+            const params = new URLSearchParams({urls: String(args.url)});
+            if (args.savePath) params.set('savepath', args.savePath as string);
+            if (args.category) params.set('category', args.category as string);
+            if (args.paused === true) params.set('paused', 'true');
             return qbtPost('/api/v2/torrents/add', params);
         }
     }

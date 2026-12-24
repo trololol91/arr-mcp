@@ -1,4 +1,5 @@
 import {radarrGet, radarrPost, radarrPut, radarrDelete} from '../services/radarr.js';
+import {text} from './args.js';
 import type {ToolModule} from './types.js';
 
 export const radarrTools: ToolModule[] = [
@@ -10,7 +11,7 @@ export const radarrTools: ToolModule[] = [
             properties: {term: {type: 'string', description: 'Movie title to search for'}},
             required: ['term']
         },
-        handle: async (args) => radarrGet(`/movie/lookup?term=${encodeURIComponent(String(args['term']))}`)
+        handle: async (args) => radarrGet(`/movie/lookup?term=${encodeURIComponent(String(args.term))}`)
     },
     {
         name: 'radarr_get_movie_history',
@@ -20,7 +21,7 @@ export const radarrTools: ToolModule[] = [
             properties: {movieId: {type: 'number', description: 'Movie id from radarr_find_movie'}},
             required: ['movieId']
         },
-        handle: async (args) => radarrGet(`/history?movieId=${args['movieId']}&pageSize=20`)
+        handle: async (args) => radarrGet(`/history?movieId=${text(args.movieId)}&pageSize=20`)
     },
     {
         name: 'radarr_delete_movie_file',
@@ -30,7 +31,7 @@ export const radarrTools: ToolModule[] = [
             properties: {movieFileId: {type: 'number', description: 'Movie file id from radarr_find_movie (movieFileId field)'}},
             required: ['movieFileId']
         },
-        handle: async (args) => radarrDelete(`/moviefile/${args['movieFileId']}`)
+        handle: async (args) => radarrDelete(`/moviefile/${text(args.movieFileId)}`)
     },
     {
         name: 'radarr_search_movie',
@@ -40,7 +41,7 @@ export const radarrTools: ToolModule[] = [
             properties: {movieId: {type: 'number', description: 'Movie id from radarr_find_movie'}},
             required: ['movieId']
         },
-        handle: async (args) => radarrPost('/command', {name: 'MoviesSearch', movieIds: [args['movieId']]})
+        handle: async (args) => radarrPost('/command', {name: 'MoviesSearch', movieIds: [args.movieId]})
     },
     {
         name: 'radarr_blocklist_release',
@@ -50,7 +51,7 @@ export const radarrTools: ToolModule[] = [
             properties: {historyId: {type: 'number', description: 'History record id from radarr_get_movie_history'}},
             required: ['historyId']
         },
-        handle: async (args) => radarrPost(`/history/failed/${args['historyId']}`, {})
+        handle: async (args) => radarrPost(`/history/failed/${text(args.historyId)}`, {})
     },
     {
         name: 'radarr_get_release_profiles',
@@ -71,7 +72,7 @@ export const radarrTools: ToolModule[] = [
         handle: async (args) => radarrPost('/releaseprofile', {
             enabled: true,
             required: [],
-            ignored: [args['ignored']],
+            ignored: [args.ignored],
             indexerId: 0,
             tags: []
         })
@@ -84,7 +85,7 @@ export const radarrTools: ToolModule[] = [
             properties: {profileId: {type: 'number', description: 'Profile id from radarr_get_release_profiles'}},
             required: ['profileId']
         },
-        handle: async (args) => radarrDelete(`/releaseprofile/${args['profileId']}`)
+        handle: async (args) => radarrDelete(`/releaseprofile/${text(args.profileId)}`)
     },
     {
         name: 'radarr_get_queue',
@@ -101,7 +102,7 @@ export const radarrTools: ToolModule[] = [
                 pageSize: {type: 'number', description: 'Number of results (default 20)'}
             }
         },
-        handle: async (args) => radarrGet(`/wanted/missing?pageSize=${(args['pageSize'] as number | undefined) ?? 20}&sortKey=inCinemas&sortDir=desc`)
+        handle: async (args) => radarrGet(`/wanted/missing?pageSize=${(args.pageSize as number | undefined) ?? 20}&sortKey=inCinemas&sortDir=desc`)
     },
     {
         name: 'radarr_get_health',
@@ -126,7 +127,8 @@ export const radarrTools: ToolModule[] = [
         },
         handle: async (args) => {
             const start = new Date().toISOString();
-            const end = new Date(Date.now() + ((args['days'] as number | undefined) ?? 30) * 86400000).toISOString();
+            const days = (args.days as number | undefined) ?? 30;
+            const end = new Date(Date.now() + days * 86400000).toISOString();
             return radarrGet(`/calendar?start=${start}&end=${end}`);
         }
     },
@@ -140,7 +142,7 @@ export const radarrTools: ToolModule[] = [
             },
             required: ['movieId']
         },
-        handle: async (args) => radarrGet(`/movie/${args['movieId']}`)
+        handle: async (args) => radarrGet(`/movie/${text(args.movieId)}`)
     },
     {
         name: 'radarr_update_movie',
@@ -158,21 +160,25 @@ export const radarrTools: ToolModule[] = [
             required: ['movieId']
         },
         handle: async (args) => {
-            const movie = await radarrGet(`/movie/${args['movieId']}`) as Record<string, unknown>;
-            if (args['qualityProfileId'] !== undefined) movie['qualityProfileId'] = args['qualityProfileId'];
-            if (args['monitored'] !== undefined) movie['monitored'] = args['monitored'];
-            if (args['path'] !== undefined) movie['path'] = args['path'];
-            if (args['minimumAvailability'] !== undefined) movie['minimumAvailability'] = args['minimumAvailability'];
-            if (args['tags'] !== undefined) {
-                const tagLabels = args['tags'] as string[];
-                const allTags = await radarrGet('/tag') as Array<{id: number; label: string}>;
-                movie['tags'] = tagLabels.map((label) => {
-                    const match = allTags.find((t) => t.label.toLowerCase() === label.toLowerCase());
+            const movie = await radarrGet(`/movie/${text(args.movieId)}`) as Record<string, unknown>;
+            if (args.qualityProfileId !== undefined) movie.qualityProfileId = args.qualityProfileId;
+            if (args.monitored !== undefined) movie.monitored = args.monitored;
+            if (args.path !== undefined) movie.path = args.path;
+            if (args.minimumAvailability !== undefined) {
+                movie.minimumAvailability = args.minimumAvailability;
+            }
+            if (args.tags !== undefined) {
+                const tagLabels = args.tags as string[];
+                const allTags = await radarrGet('/tag') as {id: number; label: string}[];
+                movie.tags = tagLabels.map((label) => {
+                    const match = allTags.find(
+                        (t) => t.label.toLowerCase() === label.toLowerCase()
+                    );
                     if (!match) throw new Error(`Unknown Radarr tag: "${label}". Available: ${allTags.map((t) => t.label).join(', ')}`);
                     return match.id;
                 });
             }
-            return radarrPut(`/movie/${args['movieId'] as number}`, movie);
+            return radarrPut(`/movie/${args.movieId as number}`, movie);
         }
     },
     {
@@ -197,34 +203,36 @@ export const radarrTools: ToolModule[] = [
             required: ['tmdbId', 'title', 'tags']
         },
         handle: async (args) => {
-            let qualityProfileId = args['qualityProfileId'] as number | undefined;
-            let rootFolderPath = args['rootFolderPath'] as string | undefined;
+            let qualityProfileId = args.qualityProfileId as number | undefined;
+            let rootFolderPath = args.rootFolderPath as string | undefined;
             if (!qualityProfileId) {
-                const profiles = await radarrGet('/qualityprofile') as Array<{id: number}>;
-                if (!profiles.length) throw new Error('No quality profiles found in Radarr');
-                qualityProfileId = profiles[0].id;
+                const profiles = await radarrGet('/qualityprofile') as {id: number}[];
+                const [first] = profiles;
+                if (!first) throw new Error('No quality profiles found in Radarr');
+                qualityProfileId = first.id;
             }
             if (!rootFolderPath) {
-                const folders = await radarrGet('/rootfolder') as Array<{path: string}>;
-                if (!folders.length) throw new Error('No root folders found in Radarr');
-                rootFolderPath = folders[0].path;
+                const folders = await radarrGet('/rootfolder') as {path: string}[];
+                const [first] = folders;
+                if (!first) throw new Error('No root folders found in Radarr');
+                rootFolderPath = first.path;
             }
-            const tagLabels = args['tags'] as string[];
-            const allTags = await radarrGet('/tag') as Array<{id: number; label: string}>;
+            const tagLabels = args.tags as string[];
+            const allTags = await radarrGet('/tag') as {id: number; label: string}[];
             const tagIds = tagLabels.map((label) => {
                 const match = allTags.find((t) => t.label.toLowerCase() === label.toLowerCase());
                 if (!match) throw new Error(`Unknown Radarr tag: "${label}". Available: ${allTags.map((t) => t.label).join(', ')}`);
                 return match.id;
             });
             return radarrPost('/movie', {
-                tmdbId: args['tmdbId'],
-                title: args['title'],
+                tmdbId: args.tmdbId,
+                title: args.title,
                 qualityProfileId,
                 rootFolderPath,
                 monitored: true,
                 tags: tagIds,
                 addOptions: {
-                    searchForMovie: (args['searchOnAdd'] as boolean | undefined) ?? true
+                    searchForMovie: (args.searchOnAdd as boolean | undefined) ?? true
                 }
             });
         }
@@ -241,8 +249,8 @@ export const radarrTools: ToolModule[] = [
             required: ['movieId']
         },
         handle: async (args) => {
-            const deleteFiles = (args['deleteFiles'] as boolean | undefined) ?? true;
-            return radarrDelete(`/movie/${args['movieId']}?deleteFiles=${deleteFiles}&addImportExclusion=false`);
+            const deleteFiles = (args.deleteFiles as boolean | undefined) ?? true;
+            return radarrDelete(`/movie/${text(args.movieId)}?deleteFiles=${deleteFiles}&addImportExclusion=false`);
         }
     },
     {
@@ -258,9 +266,9 @@ export const radarrTools: ToolModule[] = [
             required: ['queueId']
         },
         handle: async (args) => {
-            const blocklist = (args['blocklist'] as boolean | undefined) ?? false;
-            const skipRedownload = (args['skipRedownload'] as boolean | undefined) ?? false;
-            return radarrDelete(`/queue/${args['queueId']}?removeFromClient=true&blocklist=${blocklist}&skipRedownload=${skipRedownload}`);
+            const blocklist = (args.blocklist as boolean | undefined) ?? false;
+            const skipRedownload = (args.skipRedownload as boolean | undefined) ?? false;
+            return radarrDelete(`/queue/${text(args.queueId)}?removeFromClient=true&blocklist=${blocklist}&skipRedownload=${skipRedownload}`);
         }
     },
     {
@@ -274,8 +282,8 @@ export const radarrTools: ToolModule[] = [
             required: ['movieId']
         },
         handle: async (args) => {
-            const releases = await radarrGet(`/release?movieId=${args['movieId']}`) as Record<string, unknown>[];
-            return releases.filter((r) => !r['rejected']);
+            const releases = await radarrGet(`/release?movieId=${text(args.movieId)}`) as Record<string, unknown>[];
+            return releases.filter((r) => !r.rejected);
         }
     },
     {
@@ -289,6 +297,6 @@ export const radarrTools: ToolModule[] = [
             },
             required: ['guid', 'indexerId']
         },
-        handle: async (args) => radarrPost('/release', {guid: args['guid'], indexerId: args['indexerId']})
+        handle: async (args) => radarrPost('/release', {guid: args.guid, indexerId: args.indexerId})
     }
 ];

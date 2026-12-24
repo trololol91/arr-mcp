@@ -1,5 +1,7 @@
 import {App, PostMessageTransport} from '@modelcontextprotocol/ext-apps';
 
+import {callTool} from '../call-tool.js';
+
 interface Release {
     t: string;
     q: string;
@@ -13,21 +15,21 @@ interface Release {
     rej?: string[];
 }
 
-function fmtSize(bytes: number): string {
+const fmtSize = (bytes: number): string => {
     if (bytes >= 1_073_741_824) return (bytes / 1_073_741_824).toFixed(2) + ' GB';
     if (bytes >= 1_048_576) return (bytes / 1_048_576).toFixed(0) + ' MB';
     return (bytes / 1024).toFixed(0) + ' KB';
-}
+};
 
-function renderLoading(): void {
+const renderLoading = (): void => {
     document.body.innerHTML = '<div id="loading">Searching releases…</div>';
-}
+};
 
-function renderError(msg: string): void {
-    document.body.innerHTML = `<div id="error">Error: ${msg}</div>`;
-}
+const renderError = (msg: string): void => {
+    document.body.innerHTML = `<div id="error">Error: ${escHtml(msg)}</div>`;
+};
 
-function renderTable(releases: Release[]): void {
+const renderTable = (releases: Release[]): void => {
     if (!releases.length) {
         document.body.innerHTML = '<div id="error">No releases found.</div>';
         return;
@@ -35,8 +37,8 @@ function renderTable(releases: Release[]): void {
 
     const rows = releases.map((r, i) => {
         const proto = r.p === 'torrent'
-            ? `<span class="proto-badge proto-torrent">TRK</span>`
-            : `<span class="proto-badge proto-usenet">NZB</span>`;
+            ? '<span class="proto-badge proto-torrent">TRK</span>'
+            : '<span class="proto-badge proto-usenet">NZB</span>';
         const seeds = r.p === 'torrent' ? r.se : '—';
         const rejected = r.rej
             ? ` title="${escHtml(r.rej.join(', '))}" style="opacity:.45"`
@@ -74,35 +76,32 @@ function renderTable(releases: Release[]): void {
 
     document.querySelectorAll<HTMLButtonElement>('button.grab').forEach((btn) => {
         btn.addEventListener('click', () => {
-            const idx = parseInt(btn.dataset['idx'] ?? '0', 10);
-            void handleGrab(releases[idx], btn);
+            const idx = parseInt(btn.dataset.idx ?? '0', 10);
+            const release = releases[idx];
+            if (release) void handleGrab(release, btn);
         });
     });
-}
+};
 
-async function handleGrab(release: Release, btn: HTMLButtonElement): Promise<void> {
+const handleGrab = async (release: Release, btn: HTMLButtonElement): Promise<void> => {
     const td = btn.parentElement!;
     btn.disabled = true;
     btn.textContent = '…';
     try {
         await connectionReady;
-        await app.callServerTool({
-            name: 'radarr_grab_release',
-            arguments: {guid: release.g, indexerId: release.iid},
-        });
+        await callTool(app, 'radarr_grab_release', {guid: release.g, indexerId: release.iid});
         td.innerHTML = '<span class="grab-ok">✓ Grabbed</span>';
     } catch (err: unknown) {
         const msg = err instanceof Error ? err.message : String(err);
         td.innerHTML = `<span class="grab-err">${escHtml(msg)}</span>`;
     }
-}
+};
 
-function escHtml(s: string): string {
+const escHtml = (s: string): string => {
     return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-}
+};
 
 const app = new App({name: 'radarr-releases', version: '1.0.0'}, {});
-let connectionReady: Promise<void>;
 
 app.ontoolinput = () => {
     renderLoading();
@@ -111,7 +110,7 @@ app.ontoolinput = () => {
 app.ontoolresult = (params) => {
     if (params.isError) {
         const text = Array.isArray(params.content) && params.content[0]
-            ? String((params.content[0] as {text?: string}).text ?? params.content[0])
+            ? (params.content[0] as {text?: string}).text ?? 'Unknown error'
             : 'Unknown error';
         renderError(text);
         return;
@@ -127,12 +126,12 @@ app.ontoolresult = (params) => {
 };
 
 if (window.matchMedia('(prefers-color-scheme: dark)').matches) {
-    document.documentElement.dataset['theme'] = 'dark';
+    document.documentElement.dataset.theme = 'dark';
 }
 
 app.onhostcontextchanged = (ctx) => {
     const theme = (ctx as {theme?: string}).theme;
-    if (theme) document.documentElement.dataset['theme'] = theme;
+    if (theme) document.documentElement.dataset.theme = theme;
 };
 
-connectionReady = app.connect(new PostMessageTransport(window.parent, window.parent));
+const connectionReady = app.connect(new PostMessageTransport(window.parent, window.parent));

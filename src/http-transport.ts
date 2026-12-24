@@ -1,6 +1,7 @@
 import {createHash} from 'node:crypto';
 
 import express from 'express';
+import type {Express} from 'express';
 import {mcpAuthRouter} from '@modelcontextprotocol/sdk/server/auth/router.js';
 import {StreamableHTTPServerTransport} from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import {isInitializeRequest} from '@modelcontextprotocol/sdk/types.js';
@@ -24,14 +25,14 @@ const extractBearerToken = (authHeader: string | undefined): string | null => {
     return token || null;
 };
 
-export const startHttpServer = async (): Promise<void> => {
-    const port = parseInt(process.env.MCP_PORT ?? '3000', 10);
-    const issuerUrl = new URL(process.env.ISSUER_URL ?? `http://localhost:${port}`);
-
+export const createApp = (issuerUrl: URL): Express => {
     const oauthProvider = createOAuthProvider();
     const sessions = new Map<string, SessionEntry>();
 
     const app = express();
+    // One reverse proxy in front (a tunnel or web server): its X-Forwarded-For gives the client
+    // address, so the sign-in rate limits count per client and not for everyone together.
+    app.set('trust proxy', 1);
 
     app.use(mcpAuthRouter({provider: oauthProvider, issuerUrl}));
 
@@ -165,6 +166,13 @@ export const startHttpServer = async (): Promise<void> => {
             }
         }
     }, SESSION_TTL_MS).unref();
+
+    return app;
+};
+
+export const startHttpServer = async (): Promise<void> => {
+    const port = parseInt(process.env.MCP_PORT ?? '3000', 10);
+    const app = createApp(new URL(process.env.ISSUER_URL ?? `http://localhost:${port}`));
 
     await new Promise<void>((resolve, reject) => {
         app.listen(port, () => {
