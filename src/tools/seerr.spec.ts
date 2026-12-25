@@ -82,6 +82,22 @@ describe('details', () => {
     });
 });
 
+describe('mediaType', () => {
+    it.each([
+        'seerr_get_overview', 'seerr_get_ratings', 'seerr_request_by_tmdb'
+    ])('%s refuses anything but movie and tv before any request', async (tool) => {
+        const calls = fakeFetch({
+            'GET /api/v1/tv/603': {externalIds: {tvdbId: 70}},
+            'GET /api/v1/tv/603/ratings': {},
+            'POST /api/v1/request': {id: 1}
+        });
+        for (const mediaType of ['Movie', 'TV', 'show', '', undefined]) {
+            await expect(run(tool, {tmdbId: 603, mediaType})).rejects.toThrow('mediaType must be "movie" or "tv"');
+        }
+        expect(calls).toEqual([]);
+    });
+});
+
 describe('requests that look something up first', () => {
     it('finds the TVDB id of a show, and requests nothing without it', async () => {
         const calls = fakeFetch({

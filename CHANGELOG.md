@@ -12,6 +12,8 @@ renames that heading to the version and starts a new one. Put what someone must 
   ran with its defaults, which for some tools means deleting files (#35).
 - `seerr_get_ratings` answers "no ratings" only when Seerr says so with the status 404. Before, any error with `404` in
   its text, such as one for the id 14043, was hidden that way too (#38).
+- `seerr_request_by_tmdb`, `seerr_get_overview` and `seerr_get_ratings` refuse a `mediaType` other than `movie` and `tv`.
+  Before, anything but `movie` counted as TV, so `Movie` requested the show with the movie's id (#36).
 
 ## 0.2.0
 
