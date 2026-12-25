@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import {beforeEach, describe, expect, it, vi} from 'vitest';
 
 import {ALL_TOOLS, createMcpServer, TOOL_COUNT} from './server.js';
-import {fakeFetch} from './testing/fetch.js';
+import {fakeFetch, status} from './testing/fetch.js';
 import {ANILIST_PAGE_TYPES} from './tools/anilist.js';
 import {TMDB_PAGE_TYPES} from './tools/tmdb.js';
 
@@ -38,7 +38,8 @@ describe('tools', () => {
     it('answers with JSON, and with the message when something fails', async () => {
         fakeFetch({'GET /api/v3/health': [{ok: 1}]});
         await expect(call('sonarr_get_health')).resolves.toEqual({text: JSON.stringify([{ok: 1}], null, 2), isError: false});
-        await expect(call('sonarr_get_tags')).resolves.toEqual({text: 'unexpected request: GET /api/v3/tag', isError: true});
+        fakeFetch({'GET /api/v3/tag': status(500, 'broken')});
+        await expect(call('sonarr_get_tags')).resolves.toEqual({text: 'Sonarr GET /tag → 500: broken', isError: true});
     });
 });
 

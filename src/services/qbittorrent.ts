@@ -1,8 +1,10 @@
+import {fetchFrom} from './fetch.js';
+
 const baseUrl = (): string => process.env.QBT_URL ?? 'http://gluetun:9081';
 
 const qbtFetch = async (method: string, path: string, body?: URLSearchParams): Promise<unknown> => {
     const url = `${baseUrl()}${path}`;
-    const res = await fetch(url, {
+    const res = await fetchFrom('qBittorrent', url, {
         method,
         headers: body ? {'Content-Type': 'application/x-www-form-urlencoded'} : {},
         body: body?.toString()

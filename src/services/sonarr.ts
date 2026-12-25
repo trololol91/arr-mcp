@@ -1,3 +1,5 @@
+import {fetchFrom} from './fetch.js';
+
 const baseUrl = (): string => process.env.SONARR_URL ?? 'http://sonarr:8989';
 const apiKey = (): string => {
     const key = process.env.SONARR_API_KEY;
@@ -7,7 +9,7 @@ const apiKey = (): string => {
 
 const sonarrFetch = async (method: string, path: string, body?: unknown): Promise<unknown> => {
     const url = `${baseUrl()}/api/v3${path}`;
-    const res = await fetch(url, {
+    const res = await fetchFrom('Sonarr', url, {
         method,
         headers: {
             'X-Api-Key': apiKey(),

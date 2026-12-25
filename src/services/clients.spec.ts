@@ -1,10 +1,12 @@
 import {describe, expect, it, vi} from 'vitest';
 
 import {fakeFetch, status} from '../testing/fetch.js';
+import {anilistQuery} from './anilist.js';
 import {qbtGet, qbtPost} from './qbittorrent.js';
 import {radarrDelete, radarrGet, radarrPut} from './radarr.js';
 import {serrGet, serrPost} from './seerr.js';
 import {sonarrDelete, sonarrGet, sonarrPost} from './sonarr.js';
+import {tmdbGet} from './tmdb.js';
 
 describe('API clients', () => {
     it.each([
@@ -51,5 +53,20 @@ describe('API clients', () => {
         await expect(qbtPost('/form', new URLSearchParams({a: 'b c'})))
             .rejects.toThrow('qBittorrent POST /form → 403: Forbidden');
         expect(calls[3]?.body).toBe('a=b+c');
+    });
+
+    it.each([
+        ['Sonarr', () => sonarrGet('/x')],
+        ['Radarr', () => radarrGet('/x')],
+        ['Seerr', () => serrGet('/x')],
+        ['qBittorrent', () => qbtGet('/x')],
+        ['TMDB', () => tmdbGet('/x')],
+        ['AniList', () => anilistQuery('{x}')]
+    ])('names %s when it can\'t be reached, without its address or key', async (name, get) => {
+        // fetch can quote both: an address that it can't parse, a key that no header can hold.
+        vi.stubGlobal('fetch', (url: string, init?: RequestInit) =>
+            Promise.reject(new TypeError(`failed: ${url} ${JSON.stringify(init?.headers)}`)));
+        const message = await get().then(() => '', (err: unknown) => (err as Error).message);
+        expect(message).toBe(`${name} can't be reached: check its address and, if it has one, its key`);
     });
 });
