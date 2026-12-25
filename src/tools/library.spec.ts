@@ -91,7 +91,8 @@ describe('sonarr_remove_series', () => {
         ['first', true, [false, true, false, false]],
         ['latest', true, [false, false, false, true]],
         ['future', true, [false, false, false, false]],
-        ['existing', true, [false, false, true, false]]
+        ['existing', true, [false, false, true, false]],
+        ['missing', true, [false, false, true, false]]
     ])('preset %s changes monitoring and deletes nothing', async (monitor, monitored, wanted) => {
         await expect(put({monitor})).resolves.toEqual({monitored, seasons: wanted});
     });
@@ -108,6 +109,22 @@ describe('sonarr_remove_series', () => {
         expect(writes(calls).map((c) => c.body)).toEqual([{episodeFileIds: [5, 6]}]);
         fakeFetch({[list]: []});
         await expect(run('sonarr_remove_series', {seriesId: 9, seasonNumber: 2})).resolves.toEqual({message: 'No files found for that season'});
+    });
+
+    it('says that the files of a season are kept with deleteFiles false', async () => {
+        const calls = fakeFetch({'GET /api/v3/episodefile?seriesId=9&seasonNumber=2': [{id: 5}]});
+        await expect(run('sonarr_remove_series', {seriesId: 9, seasonNumber: 2, deleteFiles: false})).resolves.toEqual({
+            message: 'Nothing deleted: deleteFiles is false, so the 1 file(s) for season 2 are kept'
+        });
+        expect(writes(calls)).toEqual([]);
+    });
+
+    it.each(['nonee', 'None', '', null])('refuses the unknown monitor value %j before any request', async (monitor) => {
+        const calls = fakeFetch({'GET /api/v3/series/9': series, 'PUT /api/v3/series/9': {}});
+        const message = `monitor must be one of all, future, missing, existing, first, latest, none, got ${JSON.stringify(monitor)}`;
+        await expect(run('sonarr_remove_series', {seriesId: 9, monitor})).rejects.toThrow(message);
+        await expect(run('sonarr_remove_series', {seriesId: 9, monitor, seasonNumber: 2})).rejects.toThrow(message);
+        expect(calls).toEqual([]);
     });
 
     it('removes the whole series, keeping the files when asked', async () => {
