@@ -40,6 +40,20 @@ describe('adding', () => {
         expect(body).toMatchObject({qualityProfileId: 8, rootFolderPath: '/x', addOptions: {monitor: 'none'}});
     });
 
+    it.each(['all', 'future', 'missing', 'existing', 'first', 'latest', 'none'])('passes the monitor preset %s on', async (monitor) => {
+        const calls = fakeFetch({...setup, 'POST /api/v3/series': {}});
+        await run('sonarr_add_series', {tvdbId: 3, title: 'T', tags: [], monitor});
+        expect(writes(calls)[0]?.body).toMatchObject({addOptions: {monitor}});
+    });
+
+    it.each([['nonee', {}], ['None', {}], ['', {}], ['nonee', {seasons: [1]}]])('refuses the unknown monitor value %j before any request, with %j', async (monitor, more) => {
+        const calls = fakeFetch({...setup, 'GET /api/v3/series/lookup': [{seasons}], 'POST /api/v3/series': {}});
+        await expect(run('sonarr_add_series', {tvdbId: 3, title: 'T', tags: [], monitor, ...more})).rejects.toThrow(
+            `monitor must be one of all, future, missing, existing, first, latest, none, got ${JSON.stringify(monitor)}`
+        );
+        expect(calls).toEqual([]);
+    });
+
     it('adds a movie, with or without a search', async () => {
         const calls = fakeFetch({...setup, 'POST /api/v3/movie': {}});
         await run('radarr_add_movie', {tmdbId: 3, title: 'M', tags: ['OTHER'], searchOnAdd: false});
@@ -90,9 +104,7 @@ describe('sonarr_remove_series', () => {
         ['none', false, [false, false, false, false]],
         ['first', true, [false, true, false, false]],
         ['latest', true, [false, false, false, true]],
-        ['future', true, [false, false, false, false]],
-        ['existing', true, [false, false, true, false]],
-        ['missing', true, [false, false, true, false]]
+        ['future', true, [false, false, false, false]]
     ])('preset %s changes monitoring and deletes nothing', async (monitor, monitored, wanted) => {
         await expect(put({monitor})).resolves.toEqual({monitored, seasons: wanted});
     });
@@ -125,12 +137,26 @@ describe('sonarr_remove_series', () => {
         expect(writes(calls)).toEqual([]);
     });
 
-    it.each(['nonee', 'None', '', null])('refuses the unknown monitor value %j before any request', async (monitor) => {
+    it.each(['missing', 'existing', 'nonee', 'None', '', null])('refuses the monitor value %j before any request', async (monitor) => {
         const calls = fakeFetch({'GET /api/v3/series/9': series, 'PUT /api/v3/series/9': {}});
-        const message = `monitor must be one of all, future, missing, existing, first, latest, none, got ${JSON.stringify(monitor)}`;
+        const message = `monitor must be one of all, future, first, latest, none, got ${JSON.stringify(monitor)}`;
         await expect(run('sonarr_remove_series', {seriesId: 9, monitor})).rejects.toThrow(message);
-        await expect(run('sonarr_remove_series', {seriesId: 9, monitor, seasonNumber: 2})).rejects.toThrow(message);
         expect(calls).toEqual([]);
+    });
+
+    it.each(['future', 'missing', 'existing', 'first', 'latest', 'nonee', '', null])('refuses the monitor value %j for one season before any request', async (monitor) => {
+        const calls = fakeFetch({'GET /api/v3/series/9': series, 'PUT /api/v3/series/9': {}});
+        const message = `monitor must be one of all, none with a seasonNumber, got ${JSON.stringify(monitor)}`;
+        await expect(run('sonarr_remove_series', {seriesId: 9, monitor, seasonNumber: 2})).rejects.toThrow(message);
+        await expect(run('sonarr_remove_series', {seriesId: 9, monitor, seasonNumber: 0})).rejects.toThrow(message);
+        expect(calls).toEqual([]);
+    });
+
+    it('describes only the monitor values that it accepts', () => {
+        const tool = sonarrTools.find((t) => t.name === 'sonarr_remove_series');
+        const descriptions = JSON.stringify([tool?.description, tool?.inputSchema]);
+        expect(descriptions).not.toMatch(/missing|existing/);
+        expect(descriptions).toContain('With seasonNumber only all or none');
     });
 
     it('removes the whole series, keeping the files when asked', async () => {

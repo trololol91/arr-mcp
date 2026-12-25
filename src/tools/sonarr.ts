@@ -3,7 +3,15 @@ import {text} from './args.js';
 import {arrListTool} from './arr-list.js';
 import type {ToolModule} from './types.js';
 
-const MONITOR_PRESETS = ['all', 'future', 'missing', 'existing', 'first', 'latest', 'none'];
+const ADD_PRESETS = ['all', 'future', 'missing', 'existing', 'first', 'latest', 'none'];
+// No missing or existing: they depend on each episode's file, and only whole seasons are set here
+const UPDATE_PRESETS = ['all', 'future', 'first', 'latest', 'none'];
+const SEASON_PRESETS = ['all', 'none'];
+
+const checkMonitor = (monitor: unknown, valid: string[], when = ''): void => {
+    if (monitor === undefined || valid.includes(monitor as string)) return;
+    throw new Error(`monitor must be one of ${valid.join(', ')}${when}, got ${JSON.stringify(monitor)}`);
+};
 
 export const sonarrTools: ToolModule[] = [
     {
@@ -188,6 +196,7 @@ export const sonarrTools: ToolModule[] = [
             required: ['tvdbId', 'title', 'tags']
         },
         handle: async (args) => {
+            checkMonitor(args.monitor, ADD_PRESETS);
             let qualityProfileId = args.qualityProfileId as number | undefined;
             let rootFolderPath = args.rootFolderPath as string | undefined;
             if (!qualityProfileId) {
@@ -244,13 +253,13 @@ export const sonarrTools: ToolModule[] = [
     },
     {
         name: 'sonarr_remove_series',
-        description: 'Remove or unmonitor a series or season. To change monitoring without deleting: provide monitor preset (all/future/missing/existing/first/latest/none) or seasonNumber with monitor=none. To delete files for a season: provide seasonNumber. To fully remove the series: provide neither monitor nor seasonNumber.',
+        description: 'Remove or unmonitor a series or season. To change monitoring without deleting: provide monitor preset (all/future/first/latest/none), or seasonNumber with monitor=all or monitor=none (no other preset works for one season). To delete files for a season: provide seasonNumber. To fully remove the series: provide neither monitor nor seasonNumber.',
         inputSchema: {
             type: 'object',
             properties: {
                 seriesId: {type: 'number', description: 'Series id from sonarr_find_series'},
-                monitor: {type: 'string', description: 'New monitor preset: all, future, missing, existing, first, latest, none. Updates monitoring without deleting anything.'},
-                seasonNumber: {type: 'number', description: 'Target a specific season. Combined with monitor=none: unmonitors the season. Without monitor: deletes the season\'s files.'},
+                monitor: {type: 'string', description: 'New monitor preset: all, future, first, latest, none. With seasonNumber only all or none. Updates monitoring without deleting anything.'},
+                seasonNumber: {type: 'number', description: 'Target a specific season. Combined with monitor=all: monitors the season. With monitor=none: unmonitors it. Without monitor: deletes the season\'s files.'},
                 deleteFiles: {type: 'boolean', description: 'Delete media files from disk when removing a season or series (default: true)'}
             },
             required: ['seriesId']
@@ -261,11 +270,10 @@ export const sonarrTools: ToolModule[] = [
             const seasonNumber = args.seasonNumber as number | undefined;
             const deleteFiles = (args.deleteFiles as boolean | undefined) ?? true;
 
-            if (monitor !== undefined) {
-                if (!MONITOR_PRESETS.includes(monitor)) {
-                    throw new Error(`monitor must be one of ${MONITOR_PRESETS.join(', ')}, got ${JSON.stringify(monitor)}`);
-                }
+            if (seasonNumber === undefined) checkMonitor(monitor, UPDATE_PRESETS);
+            else checkMonitor(monitor, SEASON_PRESETS, ' with a seasonNumber');
 
+            if (monitor !== undefined) {
                 // Update monitoring — fetch series, patch seasons/monitored, PUT back
                 const series = await sonarrGet(`/series/${seriesId}`) as Record<string, unknown>;
                 const seasons = (series.seasons ?? []) as {
@@ -288,8 +296,7 @@ export const sonarrTools: ToolModule[] = [
                             case 'none':     monitored = false; break;
                             case 'first':    monitored = s.seasonNumber === 1; break;
                             case 'latest':   monitored = s.seasonNumber === maxSeason; break;
-                            case 'future':   monitored = false; break; // Sonarr handles future via series-level flag
-                            default:         monitored = s.monitored; break;
+                            default:         monitored = false; break; // future: left to Sonarr
                         }
                         return {...s, monitored};
                     });

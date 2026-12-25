@@ -59,6 +59,9 @@ In TMDB pages that are already open in a chat, "Request" shows an error after th
   only "fetch failed" (#39).
 - On the TMDB page, "Ratings" says when the ratings could not be loaded, and can be pressed again. Before, that looked
   like a title without ratings (#48).
+- `sonarr_remove_series` refuses the `monitor` values `missing` and `existing`, which changed nothing but looked like a
+  success. With a `seasonNumber` it accepts only `all` and `none`; before, every value but `none` turned the season on.
+  `sonarr_add_series` refuses an unknown `monitor` value and names the valid ones (#53).
 
 ## 0.2.0
 
