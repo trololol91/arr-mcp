@@ -8,16 +8,16 @@ renames that heading to the version and starts a new one. Put what someone must 
 
 ### Upgrade notes
 
-The tools that open a TMDB or AniList page have new names, and so do the ones for lists from AniList and for lists,
-recommendations and requests from Seerr (#7). If your app doesn't show them, refresh the connector or add it again.
-Permissions that you gave to the old tools have to be given again, and saved prompts that name an old tool have to be
-changed.
+The tools that open a TMDB or AniList page have new names, and so do the ones for lists from Sonarr, Radarr and AniList
+and for lists, recommendations and requests from Seerr (#7). If your app doesn't show them, refresh the connector or add
+it again. Permissions that you gave to the old tools have to be given again, and saved prompts that name an old tool
+have to be changed.
 
 In TMDB pages that are already open in a chat, "Request" shows an error after the update. Open the page again.
 
 ### Changes
 
-- 69 tools instead of 92 (#7). The next points say which ones were merged.
+- 57 tools instead of 92 (#7). The next points say which ones were merged.
 - One tool for all TMDB pages and one for all AniList pages, with the list as `type`. The old names are gone:
   `tmdb_popular_movies_ui` is now `tmdb_discover_ui` with the type `popular_movies`, `anilist_search_ui` is
   `anilist_discover_ui` with the type `search`, and so on (#7).
@@ -33,6 +33,10 @@ In TMDB pages that are already open in a chat, "Request" shows an error after th
 - `seerr_request` replaces `seerr_request_movie`, `seerr_request_tv` and `seerr_request_by_tmdb`, with `mediaType` (`movie`
   or `tv`). `seasons` works for shows only. The TVDB id of a show is looked up, so there is no `tvdbId` any more, and a show
   without one in Seerr is refused (#7).
+- `sonarr_list` replaces seven tools that only read: `sonarr_get_queue`, `sonarr_get_calendar`, `sonarr_get_missing`,
+  `sonarr_get_health`, `sonarr_get_disk_space`, `sonarr_get_tags` and `sonarr_get_release_profiles`. The end of the old name
+  is the `type`. `days` works only with `calendar` and `pageSize` only with `missing`. `radarr_list` does the same for
+  Radarr (#7).
 - `tmdb_discover_tv` has no `certification` and `certification_country` any more: TMDB has them for movies only, so the
   answer only looked filtered (#7).
 - A tool refuses an argument that it doesn't have, and names it. Before, a misspelled argument was ignored and the tool

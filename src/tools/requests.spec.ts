@@ -21,10 +21,33 @@ describe('requests', () => {
 
     it.each([['sonarr', 7], ['radarr', 30]])('%s calendar covers %i days', async (app, days) => {
         const calls = fakeFetch({'GET /api/v3/calendar': []});
-        await run(`${app}_get_calendar`);
+        await run(`${app}_list`, {type: 'calendar'});
         const query = new URLSearchParams(calls[0]?.path.split('?')[1]);
         const span = Date.parse(query.get('end') ?? '') - Date.parse(query.get('start') ?? '');
         expect(Math.round(span / 86400000)).toBe(days);
+    });
+
+    it.each(['sonarr', 'radarr'])('%s_list refuses an unknown type, and an option of another type', async (app) => {
+        const calls = fakeFetch({});
+        const types = ['queue', 'calendar', 'missing', 'health', 'disk_space', 'tags', 'release_profiles'];
+        for (const type of ['x', 'constructor', undefined]) {
+            await expect(run(`${app}_list`, {type})).rejects.toThrow(`Valid: ${types.join(', ')}`);
+        }
+        for (const [option, only] of [['days', 'calendar'], ['pageSize', 'missing']] as const) {
+            for (const type of types.filter((t) => t !== only)) {
+                await expect(run(`${app}_list`, {type, [option]: 5}))
+                    .rejects.toThrow(`${option} works only with type "${only}", not "${type}"`);
+            }
+        }
+        expect(calls).toEqual([]);
+    });
+
+    it('uses the given number of days', async () => {
+        const calls = fakeFetch({'GET /api/v3/calendar': []});
+        await run('sonarr_list', {type: 'calendar', days: 3});
+        const query = new URLSearchParams(calls[0]?.path.split('?')[1]);
+        const span = Date.parse(query.get('end') ?? '') - Date.parse(query.get('start') ?? '');
+        expect(Math.round(span / 86400000)).toBe(3);
     });
 
     it('leaves rejected releases out of the interactive searches', async () => {

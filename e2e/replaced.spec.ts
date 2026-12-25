@@ -12,10 +12,10 @@ const apps = (): Record<'stays' | 'leaves', App> =>
 
 test('an app stays signed in when the container is replaced', async () => {
     const app = apps().stays;
-    const before = await caller(await connect(app))('sonarr_get_health');
+    const before = await caller(await connect(app))('sonarr_list', {type: 'health'});
     expect(before.content[0]?.text).toContain('made up by sonarr');
     const next = await tokens(app.client, {grant_type: 'refresh_token', refresh_token: app.refresh});
-    const after = await caller(await connect(next))('sonarr_get_health');
+    const after = await caller(await connect(next))('sonarr_list', {type: 'health'});
     expect(after.content[0]?.text).toContain('made up by sonarr');
 });
 

@@ -37,9 +37,9 @@ describe('tools', () => {
 
     it('answers with JSON, and with the message when something fails', async () => {
         fakeFetch({'GET /api/v3/health': [{ok: 1}]});
-        await expect(call('sonarr_get_health')).resolves.toEqual({text: JSON.stringify([{ok: 1}], null, 2), isError: false});
+        await expect(call('sonarr_list', {type: 'health'})).resolves.toEqual({text: JSON.stringify([{ok: 1}], null, 2), isError: false});
         fakeFetch({'GET /api/v3/tag': status(500, 'broken')});
-        await expect(call('sonarr_get_tags')).resolves.toEqual({text: 'Sonarr GET /tag → 500: broken', isError: true});
+        await expect(call('sonarr_list', {type: 'tags'})).resolves.toEqual({text: 'Sonarr GET /tag → 500: broken', isError: true});
     });
 });
 

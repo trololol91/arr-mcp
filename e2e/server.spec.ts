@@ -80,8 +80,8 @@ test('reaches every service with its own key', async () => {
     expect(tools).toHaveLength(count);
 
     const reads: [string, Record<string, unknown>, string][] = [
-        ['sonarr_get_health', {}, 'made up by sonarr'],
-        ['radarr_get_health', {}, 'made up by radarr'],
+        ['sonarr_list', {type: 'health'}, 'made up by sonarr'],
+        ['radarr_list', {type: 'health'}, 'made up by radarr'],
         ['qbt_list_torrents', {}, 'made up'],
         ['seerr_search', {query: 'x'}, '"mediaType": "tv"'],
         ['tmdb_discover_movie', {}, 'Movie 10'],
@@ -97,7 +97,7 @@ test('reaches every service with its own key', async () => {
     expect(await received()).toContain(
         'POST /sonarr/api/v3/command {"name":"EpisodeSearch","episodeIds":[4242]}'
     );
-    const failed = await call('sonarr_get_tags');
+    const failed = await call('sonarr_list', {type: 'tags'});
     expect(failed.isError).toBe(true);
     expect(failed.content[0]?.text).toContain('404');
 });
@@ -106,7 +106,7 @@ test('two apps working at the same time get only their own answers', async () =>
     const [one, two] = (await Promise.all([connect(), connect()])).map(caller);
     if (!one || !two) throw new Error('not connected');
     for (let i = 0; i < 20; i++) {
-        const answers = await Promise.all([one('sonarr_get_health'), two('radarr_get_health')]);
+        const answers = await Promise.all([one('sonarr_list', {type: 'health'}), two('radarr_list', {type: 'health'})]);
         expect(answers.map((a) => /made up by \w+/.exec(a.content[0]?.text ?? '')?.[0]))
             .toEqual(['made up by sonarr', 'made up by radarr']);
     }

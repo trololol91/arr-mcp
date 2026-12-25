@@ -1,5 +1,6 @@
 import {radarrGet, radarrPost, radarrPut, radarrDelete} from '../services/radarr.js';
 import {text} from './args.js';
+import {arrListTool} from './arr-list.js';
 import type {ToolModule} from './types.js';
 
 export const radarrTools: ToolModule[] = [
@@ -54,12 +55,6 @@ export const radarrTools: ToolModule[] = [
         handle: async (args) => radarrPost(`/history/failed/${text(args.historyId)}`, {})
     },
     {
-        name: 'radarr_get_release_profiles',
-        description: 'List all release profiles including currently blocked release groups.',
-        inputSchema: {type: 'object', properties: {}},
-        handle: async () => radarrGet('/releaseprofile')
-    },
-    {
         name: 'radarr_add_release_profile',
         description: 'Add a release profile to block a release group or term from being grabbed by Radarr.',
         inputSchema: {
@@ -82,56 +77,14 @@ export const radarrTools: ToolModule[] = [
         description: 'Delete a release profile (unblock a previously blocked release group).',
         inputSchema: {
             type: 'object',
-            properties: {profileId: {type: 'number', description: 'Profile id from radarr_get_release_profiles'}},
+            properties: {profileId: {type: 'number', description: 'Profile id from radarr_list (type release_profiles)'}},
             required: ['profileId']
         },
         handle: async (args) => radarrDelete(`/releaseprofile/${text(args.profileId)}`)
     },
-    {
-        name: 'radarr_get_queue',
-        description: 'Show what is currently downloading or pending in Radarr.',
-        inputSchema: {type: 'object', properties: {}},
-        handle: async () => radarrGet('/queue?pageSize=50')
-    },
-    {
-        name: 'radarr_get_missing',
-        description: 'List monitored movies that have not been downloaded yet.',
-        inputSchema: {
-            type: 'object',
-            properties: {
-                pageSize: {type: 'number', description: 'Number of results (default 20)'}
-            }
-        },
-        handle: async (args) => radarrGet(`/wanted/missing?pageSize=${(args.pageSize as number | undefined) ?? 20}&sortKey=inCinemas&sortDir=desc`)
-    },
-    {
-        name: 'radarr_get_health',
-        description: 'Get Radarr system health warnings and errors.',
-        inputSchema: {type: 'object', properties: {}},
-        handle: async () => radarrGet('/health')
-    },
-    {
-        name: 'radarr_get_disk_space',
-        description: 'Get available disk space on Radarr root folders.',
-        inputSchema: {type: 'object', properties: {}},
-        handle: async () => radarrGet('/diskspace')
-    },
-    {
-        name: 'radarr_get_calendar',
-        description: 'Show upcoming movie release dates.',
-        inputSchema: {
-            type: 'object',
-            properties: {
-                days: {type: 'number', description: 'Number of days ahead to look (default 30)'}
-            }
-        },
-        handle: async (args) => {
-            const start = new Date().toISOString();
-            const days = (args.days as number | undefined) ?? 30;
-            const end = new Date(Date.now() + days * 86400000).toISOString();
-            return radarrGet(`/calendar?start=${start}&end=${end}`);
-        }
-    },
+    arrListTool({
+        prefix: 'radarr', name: 'Radarr', get: radarrGet, items: 'movies', calendarDays: 30, missingSortKey: 'inCinemas'
+    }),
     {
         name: 'radarr_get_movie',
         description: 'Get full details of a movie already in the Radarr library: monitored status, quality profile, file path.',
@@ -146,7 +99,7 @@ export const radarrTools: ToolModule[] = [
     },
     {
         name: 'radarr_update_movie',
-        description: 'Update settings on an existing Radarr movie. Only provided fields are changed. Use radarr_get_tags to resolve tag names.',
+        description: 'Update settings on an existing Radarr movie. Only provided fields are changed. Use radarr_list (type tags) to resolve tag names.',
         inputSchema: {
             type: 'object',
             properties: {
@@ -182,14 +135,8 @@ export const radarrTools: ToolModule[] = [
         }
     },
     {
-        name: 'radarr_get_tags',
-        description: 'List all tags configured in Radarr.',
-        inputSchema: {type: 'object', properties: {}},
-        handle: async () => radarrGet('/tag')
-    },
-    {
         name: 'radarr_add_movie',
-        description: 'Add a new movie to Radarr for monitoring and downloading. Always call radarr_get_tags first and ask the user which tag to apply before adding.',
+        description: 'Add a new movie to Radarr for monitoring and downloading. Always call radarr_list (type tags) first and ask the user which tag to apply before adding.',
         inputSchema: {
             type: 'object',
             properties: {
@@ -259,7 +206,7 @@ export const radarrTools: ToolModule[] = [
         inputSchema: {
             type: 'object',
             properties: {
-                queueId: {type: 'number', description: 'Queue item id from radarr_get_queue (id field)'},
+                queueId: {type: 'number', description: 'Queue item id from radarr_list (type queue, id field)'},
                 blocklist: {type: 'boolean', description: 'Add to blocklist so this release is not grabbed again (default: false)'},
                 skipRedownload: {type: 'boolean', description: 'Do not search for a replacement after removing (default: false)'}
             },
