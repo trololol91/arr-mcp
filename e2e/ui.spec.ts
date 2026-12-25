@@ -9,6 +9,7 @@ test.beforeEach(async ({page}) => {
     page.on('pageerror', (error) => { throw error; });
 });
 
+const red = 'rgb(220, 38, 38)';   // --error in the pages
 const sizes = {phone: {width: 390, height: 844}, desktop: {width: 1280, height: 800}};
 
 for (const [size, viewport] of Object.entries(sizes)) test.describe(size, () => {
@@ -49,9 +50,36 @@ for (const [size, viewport] of Object.entries(sizes)) test.describe(size, () => 
         await card('Movie 10').getByRole('button', {name: 'Request'}).click();
         await expect(card('Movie 10')).toContainText('Requested');
         expect(calls).toContain('seerr_request {"tmdbId":10,"mediaType":"movie"}');
+
+        await card('Movie 11').getByRole('button', {name: 'Ratings'}).click();
+        await expect(card('Movie 11')).toContainText('No ratings');
+        await expect(card('Movie 11').getByRole('button', {name: 'Ratings'})).toHaveCount(0);
+        await expect(card('Movie 11').getByText('No ratings')).not.toHaveCSS('color', red);
+        await expect(card('<b>Bold</b>')).toContainText('Partial');
+        const retry = card('<b>Bold</b>').getByRole('button', {name: 'Ratings failed. Retry'});
+        const asked = () => calls.filter((c) => c === 'seerr_get_ratings {"tmdbId":12,"mediaType":"movie"}');
+        await card('<b>Bold</b>').getByRole('button', {name: 'Ratings'}).click();
+        await expect(retry).toBeEnabled();
+        await expect(retry).toHaveCSS('color', red);
+        const theme = (name: string) =>
+            ui.locator('html').evaluate((html, value) => { html.dataset.theme = value; }, name);
+        await theme('dark');
+        await expect(retry).toHaveCSS('color', 'rgb(252, 165, 165)');   // the usual red is hard to read on dark
+        await theme('light');
+        await expect(card('<b>Bold</b>')).not.toContainText('No ratings');
+        expect(await offScreen(page, ui)).toEqual([]);
+        await retry.click();
+        await expect.poll(asked).toHaveLength(2);
+        await expect(retry).toBeEnabled();
+
         await card('<b>Bold</b>').getByRole('button', {name: 'Request'}).click();
         await expect(card('<b>Bold</b>')).toContainText('Quota used up');
         await expect(card('<b>Bold</b>')).not.toContainText('Requested');
+        // The fullest row: a badge, both buttons and an error, also on the narrowest phones.
+        // Polls, because the iframe can get its new width a little later than the page.
+        if (size === 'phone') await page.setViewportSize({width: 320, height: 844});
+        await expect.poll(() => offScreen(page, ui)).toEqual([]);
+        await page.setViewportSize(viewport);
 
         await ui.getByRole('button', {name: 'Load more'}).click();
         await expect(ui.locator('.card')).toHaveCount(4);

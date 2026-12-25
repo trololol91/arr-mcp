@@ -61,11 +61,13 @@ const arr = (service: string, method: string, path: string, body: string): Answe
 };
 
 const seerr = (method: string, path: string, body: string): Answer => {
-    if (path === '/api/v1/media') return ok({results: [{tmdbId: 11, status: 5}]});
+    if (path === '/api/v1/media') return ok({results: [{tmdbId: 11, status: 5}, {tmdbId: 12, status: 4}]});
     if (path === '/api/v1/movie/10') return ok({overview: 'The "whole" story'});
     if (path === '/api/v1/movie/10/ratingscombined') {
         return ok({rt: {criticsScore: 91, criticsRating: 'Fresh'}, imdb: {criticsScore: 8}});
     }
+    if (path === '/api/v1/movie/11/ratingscombined') return {status: 404, body: 'No ratings here'};
+    if (path === '/api/v1/movie/12/ratingscombined') return {status: 500, body: 'broken'};
     if (path === '/api/v1/search') return ok({results: [{id: 70, mediaType: 'tv'}]});
     if (path === '/api/v1/tv/70') return ok({externalIds: {tvdbId: 700}});
     if (path === '/api/v1/request' && method === 'POST') {
