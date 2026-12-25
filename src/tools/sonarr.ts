@@ -301,8 +301,9 @@ export const sonarrTools: ToolModule[] = [
             }
 
             if (seasonNumber !== undefined) {
-                // Delete files for the season
-                const files = await sonarrGet(`/episodefile?seriesId=${seriesId}&seasonNumber=${seasonNumber}`) as {id: number}[];
+                // Sonarr can't filter files by season: it answers with those of the whole series
+                const all = await sonarrGet(`/episodefile?seriesId=${seriesId}`) as {id: number; seasonNumber: number}[];
+                const files = all.filter((f) => f.seasonNumber === seasonNumber);
                 if (!files.length) return {message: 'No files found for that season'};
                 if (!deleteFiles) {
                     return {message: `Nothing deleted: deleteFiles is false, so the ${files.length} file(s) for season ${seasonNumber} are kept`};

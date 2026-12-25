@@ -8,6 +8,9 @@ renames that heading to the version and starts a new one. Put what someone must 
 
 ### Upgrade notes
 
+If you deleted a season with `sonarr_remove_series` in 0.1.0 to 0.2.0, check the show's other seasons: those releases
+delete the files of all seasons. Don't delete a season with that tool before you have updated (#61).
+
 The tools that open a TMDB or AniList page have new names, and so do the ones for lists from Sonarr, Radarr and AniList
 and for lists, recommendations and requests from Seerr (#7). If your app doesn't show them, refresh the connector or add
 it again. Permissions that you gave to the old tools have to be given again, and saved prompts that name an old tool
@@ -17,6 +20,8 @@ In TMDB pages that are already open in a chat, "Request" shows an error after th
 
 ### Changes
 
+- `sonarr_remove_series` with a `seasonNumber` deletes the files of that season only. In 0.1.0 to 0.2.0 it deletes the
+  files of all seasons, because Sonarr ignores the season in that request (#61).
 - 57 tools instead of 92 (#7). The next points say which ones were merged.
 - One tool for all TMDB pages and one for all AniList pages, with the list as `type`. The old names are gone:
   `tmdb_popular_movies_ui` is now `tmdb_discover_ui` with the type `popular_movies`, `anilist_search_ui` is
