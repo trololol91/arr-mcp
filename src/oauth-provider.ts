@@ -73,12 +73,17 @@ export const finishLogin = (loginId: string): string | null => {
 
 const escapeHtml = (text: string): string => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
-/** Where a login goes, as HTML: the website, or the kind of address that opens an app. */
+/**
+ * Where a login goes, as HTML: a website by its host, anything else by the whole address. That can
+ * name a website anywhere, so nothing is cut off, except a user name: it could look like the host.
+ */
 const destinationOf = (address: string): string => {
-    const {protocol, host} = new URL(address);
-    return ['https:', 'http:'].includes(protocol)
-        ? `<strong>${escapeHtml(host)}</strong>`
-        : `an app on this device (<strong>${escapeHtml(protocol)}</strong>)`;
+    const url = new URL(address);
+    if (['https:', 'http:'].includes(url.protocol)) {
+        return `<strong>${escapeHtml(url.host)}</strong>`;
+    }
+    url.username = url.password = '';
+    return `the app that opens <strong>${escapeHtml(url.href)}</strong>`;
 };
 
 const codeFor = (client: OAuthClientInformationFull, code: string): LoginRequest => {
@@ -151,7 +156,7 @@ export const createOAuthProvider = (apps: AppStore): OAuthServerProvider => ({
     body{font-family:system-ui,sans-serif;background:#0f0f13;color:#e2e2e2;display:flex;align-items:center;justify-content:center;min-height:100vh;padding:16px}
     .card{background:#1a1a24;border:1px solid #2a2a38;border-radius:12px;padding:32px;width:100%;max-width:360px}
     h1{font-size:18px;font-weight:600;margin-bottom:6px}
-    p{font-size:13px;color:#888;margin-bottom:24px}
+    p{font-size:13px;color:#888;margin-bottom:24px;overflow-wrap:anywhere}
     input[type=password]{width:100%;padding:10px 12px;background:#0f0f13;border:1px solid #2a2a38;border-radius:6px;color:#e2e2e2;font-size:14px;outline:none;margin-bottom:16px}
     input[type=password]:focus{border-color:#5b5bd6}
     button{width:100%;padding:10px;background:#5b5bd6;color:#fff;border:none;border-radius:6px;font-size:14px;cursor:pointer;font-weight:500}

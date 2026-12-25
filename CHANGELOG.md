@@ -10,8 +10,8 @@ renames that heading to the version and starts a new one. Put what someone must 
 
 - A tool refuses an argument that it doesn't have, and names it. Before, a misspelled argument was ignored and the tool
   ran with its defaults, which for some tools means deleting files (#35).
-- The login page also says where the login goes when that is an app on your device instead of a website. Apps can't
-  register `file:` and `blob:` return addresses any more.
+- The login page also says where the login goes when that is not a website: it shows the whole address that opens the app.
+  Apps can't register `file:` and `blob:` return addresses any more (#19).
 
 ## 0.2.0
 
