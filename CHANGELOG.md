@@ -8,17 +8,23 @@ renames that heading to the version and starts a new one. Put what someone must 
 
 ### Upgrade notes
 
-The tools that open a TMDB or AniList page have new names (#7). If your app doesn't show them, refresh the connector or
-add it again. Permissions that you gave to the old tools have to be given again, and saved prompts that name an old
-tool have to be changed.
+The tools that open a TMDB or AniList page have new names, and so do the ones for lists and recommendations from Seerr
+(#7). If your app doesn't show them, refresh the connector or add it again. Permissions that you gave to the old tools
+have to be given again, and saved prompts that name an old tool have to be changed.
 
 ### Changes
 
-- One tool for all TMDB pages and one for all AniList pages, with the list as `type`: 78 tools, there were 92. The old
-  names are gone: `tmdb_popular_movies_ui` is now `tmdb_discover_ui` with the type `popular_movies`, `anilist_search_ui`
-  is `anilist_discover_ui` with the type `search`, and so on (#7).
+- 73 tools instead of 92 (#7). The next points say which ones were merged.
+- One tool for all TMDB pages and one for all AniList pages, with the list as `type`. The old names are gone:
+  `tmdb_popular_movies_ui` is now `tmdb_discover_ui` with the type `popular_movies`, `anilist_search_ui` is
+  `anilist_discover_ui` with the type `search`, and so on (#7).
 - These two tools, `tmdb_discover_page` and `anilist_ui_page` refuse a filter that the chosen list can't use, such as a
   genre for `trending` or a content rating for TV. Before, some of them ignored it (#7).
+- `seerr_discover` replaces `seerr_trending`, `seerr_popular_movies`, `seerr_popular_tv` and `seerr_upcoming_movies`, with
+  the list as `type`: `trending`, `popular_movies`, `popular_tv` or `upcoming`. `seerr_discover_page`, which no page used,
+  is gone (#7).
+- `seerr_recommendations` replaces `seerr_movie_recommendations` and `seerr_tv_recommendations`, with `mediaType` (`movie`
+  or `tv`) for what the id belongs to (#7).
 - `tmdb_discover_tv` has no `certification` and `certification_country` any more: TMDB has them for movies only, so the
   answer only looked filtered (#7).
 - A tool refuses an argument that it doesn't have, and names it. Before, a misspelled argument was ignored and the tool
