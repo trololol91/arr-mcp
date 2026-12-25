@@ -216,9 +216,12 @@ describe('login', () => {
 
     it('gives no tokens for a code without its verifier', async () => {
         const client = await register();
-        const fields = {grant_type: 'authorization_code', client_id: client, code: await login(client)};
-        expect((await form('/token', fields)).status).toBe(400);
+        const code = await login(client);
+        const res = await form('/token', {grant_type: 'authorization_code', client_id: client, code});
+        expect(res.status).toBe(400);
+        expect(await res.json()).toMatchObject({error: 'invalid_request'});
         expect(apps.list()).toEqual([]);
+        await granted(await exchange(client, code));   // only the verifier was missing
     });
 
     it.each([

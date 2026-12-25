@@ -1,16 +1,19 @@
-import {beforeEach, expect, it, vi} from 'vitest';
+import type {Server} from 'node:http';
+
+import {afterEach, beforeEach, expect, it, vi} from 'vitest';
 
 import {startHttpServer} from './http-transport.js';
 
-vi.mock('./http-transport.js', () => ({startHttpServer: vi.fn(() => Promise.resolve())}));
+vi.mock('./http-transport.js', () => ({startHttpServer: vi.fn()}));
 
 const said = (): string => vi.mocked(console.error).mock.calls.join('\n');
 
 beforeEach(() => {
     vi.resetModules();   // the start runs when the file is loaded
-    vi.mocked(startHttpServer).mockClear();
+    vi.mocked(startHttpServer).mockReset().mockResolvedValue({} as Server);
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
 });
+afterEach(() => { vi.restoreAllMocks(); });
 
 it('starts with all required settings', async () => {
     await import('./index.js');
