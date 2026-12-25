@@ -85,7 +85,7 @@ test('reaches every service with its own key', async () => {
         ['qbt_list_torrents', {}, 'made up'],
         ['seerr_search', {query: 'x'}, '"mediaType": "tv"'],
         ['tmdb_discover_movie', {}, 'Movie 10'],
-        ['anilist_trending', {}, 'Anime 3']
+        ['anilist_discover', {type: 'trending'}, 'Anime 3']
     ];
     for (const [name, args, text] of reads) {
         const result = await call(name, args);

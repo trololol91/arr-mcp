@@ -2,7 +2,7 @@
 
 A remote MCP server for managing your arr stack via Claude.ai on mobile. Ask Claude to fix bad downloads, block release groups, request new content, browse trending anime, and check what's popular — all from your phone.
 
-## Tools (73)
+## Tools (71)
 
 | Service | Count | Highlights |
 |---|---|---|
@@ -10,7 +10,7 @@ A remote MCP server for managing your arr stack via Claude.ai on mobile. Ask Cla
 | **Radarr** | 21 + 1 UI | find/add/remove/update movie, history, delete file, blocklist, interactive search, **release browser UI**, grab release, queue management, tags, release profiles |
 | **qBittorrent** | 4 | list torrents, delete torrent, add via magnet, sync VPN port |
 | **Seerr** | 12 | search, trending/popular/upcoming, request movie/TV, approve/decline, recommendations, ratings |
-| **AniList** | 6 + 1 UI | trending anime, popular, current season, search with recommendations, **anime browser UI** with cover art and one-click Seerr request |
+| **AniList** | 4 + 1 UI | trending anime, popular, current season, search with recommendations, **anime browser UI** with cover art and one-click Seerr request |
 | **TMDB** | 3 + 1 UI | rich discover filtering (year, genre AND/OR, rating range, language, runtime, watch provider, sort, and certification for movies) for movies/TV, **discovery card UI** (trending/popular/upcoming/airing/top rated) |
 
 ### Interactive UI tools
@@ -111,7 +111,7 @@ To run it without the compose file, add `-v arr-mcp-data:/data`, so that apps st
 3. Complete the OAuth login with your `MCP_AUTH_TOKEN`. The app gets a token of its own and refreshes it by itself; after 90
    days without use it has to sign in again
 
-Once connected, Claude will list all 73 tools automatically. No configuration beyond env vars is needed.
+Once connected, Claude will list all 71 tools automatically. No configuration beyond env vars is needed.
 
 ### Connected apps
 
@@ -189,7 +189,7 @@ The automatic tests use stand-ins and made-up data. These checks need the real t
 - [ ] **Sign in** with a real chat app: remove the connector, add it again and enter the access token. The login page shows
       where the login goes.
 - [ ] **One tool per service** in that chat app. These only read: `sonarr_get_health`, `radarr_get_health`,
-      `qbt_list_torrents`, `seerr_get_requests`, `tmdb_discover_movie`, `anilist_trending`.
+      `qbt_list_torrents`, `seerr_get_requests`, `tmdb_discover_movie`, `anilist_discover`.
 - [ ] **The pages**, in light and in dark, on a phone and on a computer: `sonarr_interactive_search_ui`,
       `radarr_interactive_search_ui`, `tmdb_discover_ui`, `anilist_discover_ui`. Everything can be read, and pictures load.
       Pick an episode and a movie that have releases. "Grab" and "Request" act on the real services: don't click them

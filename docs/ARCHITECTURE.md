@@ -30,7 +30,7 @@ src/
     radarr.ts           21 Radarr tools
     qbittorrent.ts      4 qBittorrent tools
     seerr.ts            12 Seerr tools + applyBlocklistFilter helper
-    anilist.ts          6 AniList tools + fetchAnilistUI helper
+    anilist.ts          4 AniList tools + fetchAnilistUI helper
     tmdb.ts             3 TMDB tools (discover_page, discover_movie, discover_tv) + fetchTmdbDiscoverPage/applyCommonFilters helpers
 ui/
   call-tool.ts          Runs a tool from a page; a failed call is thrown as an error
@@ -69,9 +69,9 @@ scripts/
 | Radarr | 21 | 1 (interactive search) |
 | qBittorrent | 4 | — |
 | Seerr | 12 | — |
-| AniList | 6 | 1 (trending / popular / seasonal / search) |
+| AniList | 4 | 1 (trending / popular / seasonal / search) |
 | TMDB | 3 | 1 (trending / trending today / trending movies / trending movies today / trending TV / trending TV today / popular movies / popular TV / upcoming / airing TV / top rated movies / top rated TV) |
-| **Total** | **69** | **4** → **73 served** |
+| **Total** | **67** | **4** → **71 served** |
 
 Regular tools are registered via `server.registerTool()` and appear in `ALL_TOOLS`. UI app tools are registered via `registerAppTool()` from `@modelcontextprotocol/ext-apps/server` and render HTML iframes in Claude.ai chat. `TOOL_COUNT` in `server.ts` must equal `ALL_TOOLS.length + (number of registerAppTool calls)`.
 
