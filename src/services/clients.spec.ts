@@ -67,6 +67,6 @@ describe('API clients', () => {
         vi.stubGlobal('fetch', (url: string, init?: RequestInit) =>
             Promise.reject(new TypeError(`failed: ${url} ${JSON.stringify(init?.headers)}`)));
         const message = await get().then(() => '', (err: unknown) => (err as Error).message);
-        expect(message).toBe(`${name} can't be reached`);
+        expect(message).toBe(`${name} can't be reached: check its address and, if it has one, its key`);
     });
 });

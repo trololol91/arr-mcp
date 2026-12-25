@@ -18,8 +18,9 @@ renames that heading to the version and starts a new one. Put what someone must 
   Before, anything but `movie` counted as TV, so `Movie` requested the show with the movie's id (#36).
 - `sonarr_remove_series` says that nothing was deleted when `deleteFiles` is `false` for a season; it used to answer
   "Deleted". It also refuses an unknown `monitor` value, such as `nonee`, which looked like a success before (#37).
-- When a service can't be reached, the answer names it, such as "Sonarr can't be reached". Before, it was only
-  "fetch failed" (#39).
+- When a service can't be reached, the answer names it and says why, such as "Sonarr can't be reached (ECONNREFUSED)".
+  When the connection breaks before the answer, it says that the request may have been carried out. Before, both were
+  only "fetch failed" (#39).
 
 ## 0.2.0
 
