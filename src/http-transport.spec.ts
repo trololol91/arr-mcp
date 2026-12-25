@@ -242,6 +242,8 @@ describe('login', () => {
         ['made-up:https://other.test/x', 'the app that opens <strong>made-up:https://other.test/x</strong>'],
         ['intent://client.test/x?a=1#Intent;package=other;end', 'the app that opens <strong>intent://client.test/x?a=1#Intent;package=other;end</strong>'],
         ['made-up://client.test@other.test/x', 'the app that opens <strong>made-up://other.test/x</strong>'],
+        ['made-up:https://client.test@other.test/x', 'the app that opens <strong>made-up:https://client.test@other.test/x</strong>'],
+        ['made-up:client.test control. Not other.test/x', 'the app that opens <strong>made-up:client.test%20control.%20Not%20other.test/x</strong>'],
         [`made-up:/${'x'.repeat(500)}/other.test`, `the app that opens <strong>made-up:/${'x'.repeat(500)}/other.test</strong>`],
         ['made-up:/<b>', 'the app that opens <strong>made-up:/%3Cb%3E</strong>'],
         ['made-up:<b>"&', 'the app that opens <strong>made-up:&#60;b&#62;&#34;&#38;</strong>']

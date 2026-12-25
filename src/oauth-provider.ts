@@ -75,7 +75,8 @@ const escapeHtml = (text: string): string => text.replace(/[&<>"']/g, (c) => `&#
 
 /**
  * Where a login goes, as HTML: a website by its host, anything else by the whole address. That can
- * name a website anywhere, so nothing is cut off, except a user name: it could look like the host.
+ * name a website anywhere, so nothing is cut off. Only a user name in front of the address's own
+ * host goes: it could look like the host. Spaces are encoded, so an address can't pass for a text.
  */
 const destinationOf = (address: string): string => {
     const url = new URL(address);
@@ -83,7 +84,7 @@ const destinationOf = (address: string): string => {
         return `<strong>${escapeHtml(url.host)}</strong>`;
     }
     url.username = url.password = '';
-    return `the app that opens <strong>${escapeHtml(url.href)}</strong>`;
+    return `the app that opens <strong>${escapeHtml(url.href.replaceAll(' ', '%20'))}</strong>`;
 };
 
 const codeFor = (client: OAuthClientInformationFull, code: string): LoginRequest => {
