@@ -4,7 +4,7 @@ import {auth} from '@modelcontextprotocol/sdk/client/auth.js';
 import type {OAuthClientProvider} from '@modelcontextprotocol/sdk/client/auth.js';
 import {expect, test} from '@playwright/test';
 
-import {ADDRESS, caller, connect, FAKES, received, signIn, TOKEN} from './helpers.ts';
+import {ADDRESS, APPS_FILE, caller, connect, FAKES, received, signIn, TOKEN} from './helpers.ts';
 
 test('signs in through the browser like a chat app does', async ({page}) => {
     // Only what the SDK's client needs, kept in memory.
@@ -115,5 +115,5 @@ test('two apps working at the same time get only their own answers', async () =>
 test('connects two apps that replaced.spec.ts uses in the next container', async () => {
     const apps = {stays: await signIn('stays'), leaves: await signIn('leaves')};
     for (const app of Object.values(apps)) await connect(app);
-    writeFileSync('/state/apps.json', JSON.stringify(apps));
+    writeFileSync(APPS_FILE, JSON.stringify(apps));
 });

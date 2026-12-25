@@ -7,6 +7,8 @@ import type {FrameLocator, Page} from '@playwright/test';
 export const ADDRESS = 'http://127.0.0.1:3000';
 export const FAKES = 'http://127.0.0.1:4000';
 export const TOKEN = process.env.MCP_AUTH_TOKEN ?? '';
+/** The two apps that server.spec.ts leaves for replaced.spec.ts. */
+export const APPS_FILE = `${process.env.E2E_STATE ?? '.'}/apps.json`;
 
 export interface Result {content: {type: string; text: string}[]; isError?: boolean}
 export type CallTool = (name: string, args?: Record<string, unknown>) => Promise<Result>;

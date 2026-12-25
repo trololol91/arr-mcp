@@ -2,8 +2,20 @@
 # End-to-end suite: the real image against stand-ins for Sonarr, Radarr, Seerr, qBittorrent, TMDB and
 # AniList, driven by an MCP client and a browser (Playwright). CI and local runs are the same; the
 # machine needs Docker. The containers have no network, so nothing outside can be reached.
+#
+# scripts/e2e.sh --no-docker is for a machine without Docker, such as a coding agent's sandbox: the
+# same tests against the built code (dist/) as plain processes. It doesn't test the image, so it
+# doesn't replace the run in CI. It needs `npm ci`, the free ports 3000 (open to the local network
+# while it runs) and 4000, and Playwright's Chromium (`npx playwright install chromium-headless-shell`);
+# E2E_BROWSER=<path> uses another Chromium.
 set -eu
 cd "$(dirname "$0")/.."
+
+case "${1:-}" in
+    '') ;;
+    --no-docker) exec scripts/e2e-no-docker.sh ;;
+    *) echo "usage: scripts/e2e.sh [--no-docker]" >&2; exit 2 ;;
+esac
 
 IMAGE_VERSION=$(sed -n 's/^FROM mcr\.microsoft\.com\/playwright:v\([0-9.]*\)-.*/\1/p' e2e/Dockerfile)
 PACKAGE_VERSION=$(sed -n 's/^ *"@playwright\/test": *"\([^"]*\)".*/\1/p' package.json)
@@ -52,7 +64,7 @@ start_app
 run_tests() {
     status=0
     docker run --name "$RUN-runner" --network "container:$RUN-fakes" --init --shm-size=1g \
-        -v "$RUN-state:/state" -e "CI=${CI:-}" -e "MCP_AUTH_TOKEN=$TOKEN" \
+        -v "$RUN-state:/state" -e E2E_STATE=/state -e "CI=${CI:-}" -e "MCP_AUTH_TOKEN=$TOKEN" \
         "$RUN-runner" npx playwright test -c e2e/playwright.config.ts --project="$1" || status=$?
     docker cp "$RUN-runner:/work/test-results" . >/dev/null 2>&1 || true
     docker rm -f -v "$RUN-runner" >/dev/null

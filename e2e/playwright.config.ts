@@ -3,6 +3,7 @@ import {defineConfig} from '@playwright/test';
 // Run it with scripts/e2e.sh, which starts the app and the stand-ins. Main flows only: details
 // belong in the unit tests.
 const ci = (process.env.CI ?? '') !== '';
+const browser = process.env.E2E_BROWSER ?? '';
 
 export default defineConfig({
     testDir: '.',
@@ -20,6 +21,7 @@ export default defineConfig({
     expect: {timeout: 10_000},
     reporter: 'list',
     use: {
+        ...(browser === '' ? {} : {launchOptions: {executablePath: browser}}),
         viewport: {width: 390, height: 844},
         trace: ci ? 'on-first-retry' : 'retain-on-failure'
     }

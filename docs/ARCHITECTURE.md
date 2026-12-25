@@ -59,6 +59,7 @@ scripts/
   build-ui.ts           Bundles all 4 UI apps to single-file HTML (Vite)
   ci.sh                 The `checks` job: types, lint, unit tests, build, leak check
   e2e.sh                The `e2e` job: the real image, stand-ins and browser in containers without a network
+  e2e-no-docker.sh      The same tests against dist/ as plain processes (`e2e.sh --no-docker`)
   release.sh            Release steps, run by release.yml
   leak-check.sh         Refuses private addresses in the repo
 ```

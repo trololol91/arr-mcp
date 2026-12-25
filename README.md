@@ -163,6 +163,7 @@ npm run lint:fix
 npm test
 scripts/ci.sh        # everything the `checks` job runs
 scripts/e2e.sh       # the `e2e` job: real image, stand-ins for all services, a browser (needs Docker)
+scripts/e2e.sh --no-docker   # the same tests without the image, for a machine without Docker
 ```
 
 Changes arrive as pull requests. Both jobs must pass and the owner must approve.

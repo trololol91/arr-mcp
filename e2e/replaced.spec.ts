@@ -2,13 +2,13 @@ import {readFileSync} from 'node:fs';
 
 import {expect, test} from '@playwright/test';
 
-import {caller, connect, tokens} from './helpers.ts';
+import {APPS_FILE, caller, connect, tokens} from './helpers.ts';
 import type {App} from './helpers.ts';
 
 // scripts/e2e.sh runs this after the other tests: it disconnects the app "leaves" with the command,
-// then replaces the container and keeps the volume.
+// then replaces the container (without Docker: the process) and keeps the volume.
 const apps = (): Record<'stays' | 'leaves', App> =>
-    JSON.parse(readFileSync('/state/apps.json', 'utf-8')) as Record<'stays' | 'leaves', App>;
+    JSON.parse(readFileSync(APPS_FILE, 'utf-8')) as Record<'stays' | 'leaves', App>;
 
 test('an app stays signed in when the container is replaced', async () => {
     const app = apps().stays;
