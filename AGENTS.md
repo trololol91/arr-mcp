@@ -11,7 +11,7 @@ docs/ARCHITECTURE.md (layout, sign-in, notes per service) first.
 - `npm install` (activates the husky pre-commit hook), `npm run typecheck`, `npm run lint` / `lint:fix`,
   `npm test` / `test:coverage`, `npm run build`.
 - `scripts/ci.sh` runs what the `checks` job runs; `scripts/e2e.sh` is the `e2e` job (needs Docker). Run both before
-  opening a pull request. The pre-commit hook runs the fast checks; never bypass it.
+  opening a pull request; without Docker, run `scripts/e2e.sh --no-docker` and say so in it. The pre-commit hook runs the fast checks; never bypass it.
 
 ## Code conventions
 
