@@ -31,7 +31,8 @@ In TMDB pages that are already open in a chat, "Request" shows an error after th
 - `anilist_discover` replaces `anilist_trending`, `anilist_popular` and `anilist_seasonal`, with the list as `type`:
   `trending`, `popular` or `seasonal`. `season` and `year` work only with `seasonal` (#7).
 - `seerr_request` replaces `seerr_request_movie`, `seerr_request_tv` and `seerr_request_by_tmdb`, with `mediaType` (`movie`
-  or `tv`). `seasons` works for shows only, and the TVDB id of a show is looked up, so there is no `tvdbId` any more (#7).
+  or `tv`). `seasons` works for shows only. The TVDB id of a show is looked up, so there is no `tvdbId` any more, and a show
+  without one in Seerr is refused (#7).
 - `tmdb_discover_tv` has no `certification` and `certification_country` any more: TMDB has them for movies only, so the
   answer only looked filtered (#7).
 - A tool refuses an argument that it doesn't have, and names it. Before, a misspelled argument was ignored and the tool
