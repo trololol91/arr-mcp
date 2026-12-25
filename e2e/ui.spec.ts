@@ -48,7 +48,7 @@ for (const [size, viewport] of Object.entries(sizes)) test.describe(size, () => 
         await expect(card('Movie 10')).toContainText('91%');
         await card('Movie 10').getByRole('button', {name: 'Request'}).click();
         await expect(card('Movie 10')).toContainText('Requested');
-        expect(calls).toContain('seerr_request_by_tmdb {"tmdbId":10,"mediaType":"movie"}');
+        expect(calls).toContain('seerr_request {"tmdbId":10,"mediaType":"movie"}');
         await card('<b>Bold</b>').getByRole('button', {name: 'Request'}).click();
         await expect(card('<b>Bold</b>')).toContainText('Quota used up');
         await expect(card('<b>Bold</b>')).not.toContainText('Requested');

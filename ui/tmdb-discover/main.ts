@@ -152,7 +152,7 @@ const handleRequest = async (item: DiscoverItem, btn: HTMLButtonElement): Promis
     btn.textContent = '…';
     try {
         await connectionReady;
-        await callTool(app, 'seerr_request_by_tmdb', mediaArgs(item));
+        await callTool(app, 'seerr_request', mediaArgs(item));
         const actions = btn.parentElement!;
         actions.innerHTML = '<span class="req-ok">✓ Requested</span>';
     } catch (err: unknown) {

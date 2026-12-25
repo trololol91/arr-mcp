@@ -51,41 +51,33 @@ export const serrTools: ToolModule[] = [
         }
     },
     {
-        name: 'seerr_request_movie',
-        description: 'Submit a request for a movie. Use seerr_search first to get the tmdbId.',
+        name: 'seerr_request',
+        description: 'Submit a request for a movie, a TV show or single seasons of a show, by TMDB id. Use seerr_search first to get the id and the mediaType.',
         inputSchema: {
             type: 'object',
             properties: {
-                tmdbId: {type: 'number', description: 'TMDB id from seerr_search (id field for movies)'}
-            },
-            required: ['tmdbId']
-        },
-        handle: async (args) => serrPost('/request', {mediaType: 'movie', mediaId: args.tmdbId})
-    },
-    {
-        name: 'seerr_request_tv',
-        description: 'Submit a request for a TV show or specific seasons. Use seerr_search first to get the tvdbId.',
-        inputSchema: {
-            type: 'object',
-            properties: {
-                tvdbId: {type: 'number', description: 'TVDB id from seerr_search (tvdbId field for TV shows)'},
-                tmdbId: {type: 'number', description: 'TMDB id from seerr_search (id field for TV shows)'},
+                tmdbId: {type: 'number', description: 'TMDB id (id field from seerr_search)'},
+                mediaType: {type: 'string', description: 'What the id belongs to: movie or tv'},
                 seasons: {
                     type: 'array',
                     items: {type: 'number'},
-                    description: 'Specific season numbers to request. Omit to request all seasons.'
+                    description: 'Season numbers to request, only for mediaType=tv. Omit to request all seasons.'
                 }
             },
-            required: ['tvdbId', 'tmdbId']
+            required: ['tmdbId', 'mediaType']
         },
-        handle: async (args) => {
-            const body: Record<string, unknown> = {
-                mediaType: 'tv',
-                mediaId: args.tmdbId,
-                tvdbId: args.tvdbId
-            };
-            body.seasons = args.seasons !== undefined ? args.seasons : 'all';
-            return serrPost('/request', body);
+        handle: async ({tmdbId, mediaType, seasons}) => {
+            if (isMovie(mediaType)) {
+                if (seasons !== undefined) throw new Error('seasons works only with mediaType "tv"');
+                return serrPost('/request', {mediaType: 'movie', mediaId: tmdbId});
+            }
+            if (Array.isArray(seasons) && !seasons.length) {
+                throw new Error('seasons is empty: name the seasons, or leave it out to request all');
+            }
+            const details = await serrGet(`/tv/${text(tmdbId)}`) as {externalIds?: {tvdbId?: number}};
+            const tvdbId = details.externalIds?.tvdbId;
+            if (!tvdbId) throw new Error('Could not resolve TVDB id for this TV show');
+            return serrPost('/request', {mediaType: 'tv', mediaId: tmdbId, tvdbId, seasons: seasons ?? 'all'});
         }
     },
     {
@@ -188,27 +180,6 @@ export const serrTools: ToolModule[] = [
                 if (err instanceof SeerrError && err.status === 404) return {};
                 throw err;
             }
-        }
-    },
-    {
-        name: 'seerr_request_by_tmdb',
-        description: 'Request a movie or TV show by TMDB id only — use this from the discovery UI. For TV shows, tvdbId is looked up automatically.',
-        inputSchema: {
-            type: 'object',
-            properties: {
-                tmdbId: {type: 'number', description: 'TMDB id'},
-                mediaType: {type: 'string', description: 'movie or tv'}
-            },
-            required: ['tmdbId', 'mediaType']
-        },
-        handle: async (args) => {
-            if (isMovie(args.mediaType)) {
-                return serrPost('/request', {mediaType: 'movie', mediaId: args.tmdbId});
-            }
-            const details = await serrGet(`/tv/${text(args.tmdbId)}`) as {externalIds?: {tvdbId?: number}};
-            const tvdbId = details.externalIds?.tvdbId;
-            if (!tvdbId) throw new Error('Could not resolve TVDB id for this TV show');
-            return serrPost('/request', {mediaType: 'tv', mediaId: args.tmdbId, tvdbId, seasons: 'all'});
         }
     },
     {

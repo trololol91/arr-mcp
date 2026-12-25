@@ -83,7 +83,7 @@ describe('details', () => {
 
 describe('mediaType', () => {
     it.each([
-        'seerr_get_overview', 'seerr_get_ratings', 'seerr_request_by_tmdb', 'seerr_recommendations'
+        'seerr_get_overview', 'seerr_get_ratings', 'seerr_request', 'seerr_recommendations'
     ])('%s refuses anything but movie and tv before any request', async (tool) => {
         const calls = fakeFetch({
             'GET /api/v1/tv/603': {externalIds: {tvdbId: 70}},
@@ -105,9 +105,20 @@ describe('requests that look something up first', () => {
             'GET /api/v1/tv/8': {},
             'POST /api/v1/request': {id: 1}
         });
-        await run('seerr_request_by_tmdb', {tmdbId: 7, mediaType: 'tv'});
-        await expect(run('seerr_request_by_tmdb', {tmdbId: 8, mediaType: 'tv'})).rejects.toThrow('TVDB id');
-        expect(writes(calls).map((c) => c.body)).toEqual([{mediaType: 'tv', mediaId: 7, tvdbId: 70, seasons: 'all'}]);
+        await run('seerr_request', {tmdbId: 7, mediaType: 'tv'});
+        await run('seerr_request', {tmdbId: 7, mediaType: 'tv', seasons: [2, 3]});
+        await expect(run('seerr_request', {tmdbId: 8, mediaType: 'tv'})).rejects.toThrow('TVDB id');
+        const show = {mediaType: 'tv', mediaId: 7, tvdbId: 70};
+        expect(writes(calls).map((c) => c.body)).toEqual([{...show, seasons: 'all'}, {...show, seasons: [2, 3]}]);
+    });
+
+    it('refuses seasons of a movie and an empty list of seasons before any request', async () => {
+        const calls = fakeFetch({});
+        await expect(run('seerr_request', {tmdbId: 7, mediaType: 'movie', seasons: [1]}))
+            .rejects.toThrow('seasons works only with mediaType "tv"');
+        await expect(run('seerr_request', {tmdbId: 7, mediaType: 'tv', seasons: []}))
+            .rejects.toThrow('seasons is empty');
+        expect(calls).toEqual([]);
     });
 
     it('tries the second title when the first has no show', async () => {

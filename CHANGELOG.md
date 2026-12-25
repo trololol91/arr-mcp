@@ -8,13 +8,16 @@ renames that heading to the version and starts a new one. Put what someone must 
 
 ### Upgrade notes
 
-The tools that open a TMDB or AniList page have new names, and so do the ones for lists from AniList and for lists and
-recommendations from Seerr (#7). If your app doesn't show them, refresh the connector or add it again. Permissions that
-you gave to the old tools have to be given again, and saved prompts that name an old tool have to be changed.
+The tools that open a TMDB or AniList page have new names, and so do the ones for lists from AniList and for lists,
+recommendations and requests from Seerr (#7). If your app doesn't show them, refresh the connector or add it again.
+Permissions that you gave to the old tools have to be given again, and saved prompts that name an old tool have to be
+changed.
+
+In TMDB pages that are already open in a chat, "Request" shows an error after the update. Open the page again.
 
 ### Changes
 
-- 71 tools instead of 92 (#7). The next points say which ones were merged.
+- 69 tools instead of 92 (#7). The next points say which ones were merged.
 - One tool for all TMDB pages and one for all AniList pages, with the list as `type`. The old names are gone:
   `tmdb_popular_movies_ui` is now `tmdb_discover_ui` with the type `popular_movies`, `anilist_search_ui` is
   `anilist_discover_ui` with the type `search`, and so on (#7).
@@ -27,6 +30,8 @@ you gave to the old tools have to be given again, and saved prompts that name an
   or `tv`) for what the id belongs to (#7).
 - `anilist_discover` replaces `anilist_trending`, `anilist_popular` and `anilist_seasonal`, with the list as `type`:
   `trending`, `popular` or `seasonal`. `season` and `year` work only with `seasonal` (#7).
+- `seerr_request` replaces `seerr_request_movie`, `seerr_request_tv` and `seerr_request_by_tmdb`, with `mediaType` (`movie`
+  or `tv`). `seasons` works for shows only, and the TVDB id of a show is looked up, so there is no `tvdbId` any more (#7).
 - `tmdb_discover_tv` has no `certification` and `certification_country` any more: TMDB has them for movies only, so the
   answer only looked filtered (#7).
 - A tool refuses an argument that it doesn't have, and names it. Before, a misspelled argument was ignored and the tool
@@ -35,7 +40,7 @@ you gave to the old tools have to be given again, and saved prompts that name an
   Apps can't register `file:` and `blob:` return addresses any more (#19).
 - `seerr_get_ratings` answers "no ratings" only when Seerr says so with the status 404. Before, any error with `404` in
   its text, such as one for the id 14043, was hidden that way too (#38).
-- `seerr_request_by_tmdb`, `seerr_get_overview` and `seerr_get_ratings` refuse a `mediaType` other than `movie` and `tv`.
+- `seerr_request`, `seerr_get_overview` and `seerr_get_ratings` refuse a `mediaType` other than `movie` and `tv`.
   Before, anything but `movie` counted as TV, so `Movie` requested the show with the movie's id (#36).
 - `sonarr_remove_series` says that nothing was deleted when `deleteFiles` is `false` for a season; it used to answer
   "Deleted". It also refuses an unknown `monitor` value, such as `nonee`, which looked like a success before (#37).
