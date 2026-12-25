@@ -1,0 +1,13 @@
+# The app's settings in the end-to-end tests, with and without Docker: every service is a stand-in
+# from fakes.ts. A service that is missing here could reach the real one.
+ISSUER_URL=http://127.0.0.1:3000
+SONARR_URL=http://127.0.0.1:4000/sonarr
+SONARR_API_KEY=sonarr-key
+RADARR_URL=http://127.0.0.1:4000/radarr
+RADARR_API_KEY=radarr-key
+SEERR_URL=http://127.0.0.1:4000/seerr
+SEERR_API_KEY=seerr-key
+QBT_URL=http://127.0.0.1:4000/qbt
+TMDB_URL=http://127.0.0.1:4000/tmdb
+TMDB_API_KEY=tmdb-key
+ANILIST_URL=http://127.0.0.1:4000/anilist

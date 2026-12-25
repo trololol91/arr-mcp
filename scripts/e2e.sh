@@ -45,17 +45,10 @@ docker build -q -t "$RUN-runner" -f e2e/Dockerfile .
 
 echo "== stand-ins and app"
 docker run -d --name "$RUN-fakes" --network none "$RUN-runner" node e2e/fakes.ts >/dev/null
-fake=http://127.0.0.1:4000
 start_app() {
     docker run -d --name "$RUN-app" --network "container:$RUN-fakes" \
         -v "$RUN-data:/data" \
-        -e "MCP_AUTH_TOKEN=$TOKEN" -e ISSUER_URL=http://127.0.0.1:3000 \
-        -e "SONARR_URL=$fake/sonarr" -e SONARR_API_KEY=sonarr-key \
-        -e "RADARR_URL=$fake/radarr" -e RADARR_API_KEY=radarr-key \
-        -e "SEERR_URL=$fake/seerr" -e SEERR_API_KEY=seerr-key \
-        -e "QBT_URL=$fake/qbt" \
-        -e "TMDB_URL=$fake/tmdb" -e TMDB_API_KEY=tmdb-key \
-        -e "ANILIST_URL=$fake/anilist" \
+        -e "MCP_AUTH_TOKEN=$TOKEN" --env-file e2e/app-settings \
         "$RUN-app" >/dev/null
 }
 start_app

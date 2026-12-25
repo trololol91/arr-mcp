@@ -7,8 +7,10 @@ import type {FrameLocator, Page} from '@playwright/test';
 export const ADDRESS = 'http://127.0.0.1:3000';
 export const FAKES = 'http://127.0.0.1:4000';
 export const TOKEN = process.env.MCP_AUTH_TOKEN ?? '';
-/** The two apps that server.spec.ts leaves for replaced.spec.ts. */
-export const APPS_FILE = `${process.env.E2E_STATE ?? '.'}/apps.json`;
+const state = process.env.E2E_STATE ?? '';
+if (state === '') throw new Error('E2E_STATE is not set: run scripts/e2e.sh');
+/** The two apps that server.spec.ts leaves for replaced.spec.ts, with their tokens. */
+export const APPS_FILE = `${state}/apps.json`;
 
 export interface Result {content: {type: string; text: string}[]; isError?: boolean}
 export type CallTool = (name: string, args?: Record<string, unknown>) => Promise<Result>;

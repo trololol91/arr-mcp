@@ -19,13 +19,17 @@ TMP=$(mktemp -d)
 TOKEN=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')
 APP=
 FAKES=
+TESTS=
+# Its own path: a version manager's "node" may need the HOME that the app does not get.
+NODE=$(node -p process.execPath)
 
-stop() {
+stop() {   # stop <pid> [<signal>]
     [ -n "$1" ] || return 0
-    kill "$1" 2>/dev/null || true
+    kill -s "${2:-TERM}" "$1" 2>/dev/null || true
     wait "$1" 2>/dev/null || true
 }
 cleanup() {
+    stop "$TESTS" INT   # on another signal Playwright leaves its browsers running
     stop "$APP"
     stop "$FAKES"
     rm -rf "$TMP"
@@ -42,16 +46,9 @@ npm run build >"$TMP/build.log" 2>&1 || { cat "$TMP/build.log" >&2; exit 1; }
 
 # Runs a file of the app with only the settings it needs. TMPDIR holds the socket of the command.
 app() {
-    fake=http://127.0.0.1:4000
+    # shellcheck disable=SC2046 # one word per setting
     exec env -i "PATH=$PATH" "HOME=$TMP" "TMPDIR=$TMP" "DATA_DIR=$TMP/data" \
-        "MCP_AUTH_TOKEN=$TOKEN" ISSUER_URL=http://127.0.0.1:3000 \
-        "SONARR_URL=$fake/sonarr" SONARR_API_KEY=sonarr-key \
-        "RADARR_URL=$fake/radarr" RADARR_API_KEY=radarr-key \
-        "SEERR_URL=$fake/seerr" SEERR_API_KEY=seerr-key \
-        "QBT_URL=$fake/qbt" \
-        "TMDB_URL=$fake/tmdb" TMDB_API_KEY=tmdb-key \
-        "ANILIST_URL=$fake/anilist" \
-        node "$@"
+        "MCP_AUTH_TOKEN=$TOKEN" $(grep -v '^#' e2e/app-settings) "$NODE" "$@"
 }
 start_app() {
     app dist/index.js >>"$TMP/app.log" 2>&1 &
@@ -66,8 +63,12 @@ start_app
 # Two browsers at a time: a sandbox often limits the number of processes.
 run_tests() {
     status=0
-    MCP_AUTH_TOKEN="$TOKEN" E2E_STATE="$TMP/state" \
-        npx playwright test -c e2e/playwright.config.ts --project="$1" --workers=2 || status=$?
+    # In the background: the shell acts on a signal only when no command runs in the foreground.
+    MCP_AUTH_TOKEN="$TOKEN" E2E_STATE="$TMP/state" "$NODE" node_modules/@playwright/test/cli.js \
+        test -c e2e/playwright.config.ts --project="$1" --workers=2 &
+    TESTS=$!
+    wait "$TESTS" || status=$?
+    TESTS=
     rm -f test-results/.last-run.json
     if [ "$status" -ne 0 ]; then
         echo "e2e: failed (exit $status); see test-results/. The logs of the stand-ins and the app:" >&2

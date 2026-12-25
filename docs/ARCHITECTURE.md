@@ -51,6 +51,7 @@ ui/
     main.ts             Cover art cards, score badges, Request via Seerr button
 e2e/
   fakes.ts              Stand-ins for all services, with made-up data
+  app-settings          The app's settings in these tests: every service is a stand-in
   helpers.ts            MCP client, and the chat app's side of a UI page
   server.spec.ts        Sign-in in a browser, refused clients, one call per service
   ui.spec.ts            Each page in a browser, at phone and desktop width
