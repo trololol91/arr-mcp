@@ -57,6 +57,8 @@ In TMDB pages that are already open in a chat, "Request" shows an error after th
 - When a service can't be reached, the answer names it and says why, such as "Sonarr can't be reached (ECONNREFUSED)".
   When the connection breaks before the answer, it says that the request may have been carried out. Before, both were
   only "fetch failed" (#39).
+- On the TMDB page, "Ratings" says when the ratings could not be loaded, and can be pressed again. Before, that looked
+  like a title without ratings (#48).
 
 ## 0.2.0
 

@@ -49,6 +49,20 @@ for (const [size, viewport] of Object.entries(sizes)) test.describe(size, () => 
         await card('Movie 10').getByRole('button', {name: 'Request'}).click();
         await expect(card('Movie 10')).toContainText('Requested');
         expect(calls).toContain('seerr_request {"tmdbId":10,"mediaType":"movie"}');
+
+        await card('Movie 11').getByRole('button', {name: 'Ratings'}).click();
+        await expect(card('Movie 11')).toContainText('No ratings');
+        await expect(card('Movie 11').getByRole('button', {name: 'Ratings'})).toHaveCount(0);
+        const retry = card('<b>Bold</b>').getByRole('button', {name: 'Ratings failed. Retry'});
+        const asked = () => calls.filter((c) => c === 'seerr_get_ratings {"tmdbId":12,"mediaType":"movie"}');
+        await card('<b>Bold</b>').getByRole('button', {name: 'Ratings'}).click();
+        await expect(retry).toBeEnabled();
+        await expect(card('<b>Bold</b>')).not.toContainText('No ratings');
+        expect(await offScreen(page, ui)).toEqual([]);
+        await retry.click();
+        await expect.poll(asked).toHaveLength(2);
+        await expect(retry).toBeEnabled();
+
         await card('<b>Bold</b>').getByRole('button', {name: 'Request'}).click();
         await expect(card('<b>Bold</b>')).toContainText('Quota used up');
         await expect(card('<b>Bold</b>')).not.toContainText('Requested');

@@ -80,7 +80,7 @@ const renderRatings = (r: Ratings): string => {
         }
     }
     if (imdb?.criticsScore) parts.push(`<span class="rt-imdb">IMDb ${imdb.criticsScore}</span>`);
-    return parts.length ? `<div class="rt-scores">${parts.join('')}</div>` : '<span class="req-err">Not found</span>';
+    return parts.length ? `<div class="rt-scores">${parts.join('')}</div>` : '<span class="req-err">No ratings</span>';
 };
 
 const renderCards = (items: DiscoverItem[], container: HTMLElement): void => {
@@ -143,7 +143,9 @@ const handleLoadRatings = async (item: DiscoverItem, btn: HTMLButtonElement): Pr
         const ratings = await callTool(app, 'seerr_get_ratings', mediaArgs(item)) as Ratings;
         btn.replaceWith(document.createRange().createContextualFragment(renderRatings(ratings)));
     } catch {
-        btn.replaceWith(document.createRange().createContextualFragment('<span class="req-err">No ratings</span>'));
+        // Short, so that it fits next to "Request" on a phone.
+        btn.textContent = 'Ratings failed. Retry';
+        btn.disabled = false;
     }
 };
 
