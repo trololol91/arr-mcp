@@ -27,14 +27,15 @@ describe('discovery', () => {
         ['popular_movies', '/discover/movies'],
         ['upcoming', '/discover/movies/upcoming'],
         ['popular_tv', '/discover/tv']
-    ])('%s leaves out everything on the Seerr blocklist', async (type, path) => {
+    ])('%s leaves out everything on the Seerr blocklist, and nothing else', async (type, path) => {
         fakeFetch({
             [`GET /api/v1${path}?page=1`]: page,
             'GET /api/v1/settings/main': {blocklistLanguage: 'xx, zz', blocklistRegion: 'YY'},
             'GET /api/v1/blocklist': {results: [{tmdbId: 2}]}
         });
-        const {results} = await run('seerr_discover', {type}) as {results: {id: number}[]};
-        expect(results.map((r) => r.id)).toEqual([1, 5]);
+        const [kept, , , , keptToo] = page.results;
+        await expect(run('seerr_discover', {type})).resolves
+            .toEqual({page: 1, totalPages: 3, results: [kept, keptToo]});
     });
 
     it('gives the asked page, and refuses an unknown type before any request', async () => {
