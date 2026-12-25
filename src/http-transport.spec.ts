@@ -226,11 +226,24 @@ describe('login', () => {
 
     it.each([
         [['javascript:alert(1)']], [['data:text/html,x']], [['vbscript:x']], [['not an address']],
-        [['/callback']], [[callback, 'javascript:alert(1)']], [callback], [undefined]
+        [['/callback']], [[callback, 'javascript:alert(1)']], [callback], [undefined],
+        [['file:///made-up']], [[callback, 'blob:https://client.test/x']]
     ])('registers no app with the return addresses %j', async (addresses) => {
         const res = await registration({redirect_uris: addresses});
         expect(res.status).toBe(400);
         expect(await res.json()).toMatchObject({error: 'invalid_client_metadata'});
+    });
+
+    it.each([
+        ['https://name@client.test:8443/callback', '<strong>client.test:8443</strong>'],
+        ['http://127.0.0.1:4000/callback', '<strong>127.0.0.1:4000</strong>'],
+        ['made-up:/callback', 'an app on this device (<strong>made-up:</strong>)'],
+        ['made-up://client.test/callback', 'an app on this device (<strong>made-up:</strong>)']
+    ])('a login that goes to %s says so', async (address, shown) => {
+        const res = await registration({redirect_uris: [address]});
+        const {client_id: client} = await res.json() as {client_id: string};
+        const html = await (await authorize(client, {redirect_uri: address})).text();
+        expect(html).toContain(`to give ${shown} control of your arr stack`);
     });
 
     it('shows where the token goes and allows no scripts or frames', async () => {

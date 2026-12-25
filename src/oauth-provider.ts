@@ -1,6 +1,8 @@
 import {createHash, randomUUID, timingSafeEqual} from 'node:crypto';
 
-import {InvalidGrantError, InvalidTokenError, ServerError} from '@modelcontextprotocol/sdk/server/auth/errors.js';
+import {
+    InvalidClientMetadataError, InvalidGrantError, InvalidTokenError, ServerError
+} from '@modelcontextprotocol/sdk/server/auth/errors.js';
 import type {OAuthServerProvider} from '@modelcontextprotocol/sdk/server/auth/provider.js';
 import type {OAuthClientInformationFull, OAuthTokens} from '@modelcontextprotocol/sdk/shared/auth.js';
 import type {AuthInfo} from '@modelcontextprotocol/sdk/server/auth/types.js';
@@ -71,6 +73,14 @@ export const finishLogin = (loginId: string): string | null => {
 
 const escapeHtml = (text: string): string => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
+/** Where a login goes, as HTML: the website, or the kind of address that opens an app. */
+const destinationOf = (address: string): string => {
+    const {protocol, host} = new URL(address);
+    return ['https:', 'http:'].includes(protocol)
+        ? `<strong>${escapeHtml(host)}</strong>`
+        : `an app on this device (<strong>${escapeHtml(protocol)}</strong>)`;
+};
+
 const codeFor = (client: OAuthClientInformationFull, code: string): LoginRequest => {
     const entry = live(codes, code);
     if (entry?.clientId !== client.client_id) {
@@ -103,6 +113,10 @@ export const createOAuthProvider = (apps: AppStore): OAuthServerProvider => ({
         getClient: (clientId: string) =>
             clients.get(clientId) ?? attempt(() => apps.client(clientId)),
         registerClient: (given: OAuthClientInformationFull) => {
+            // These open a file or a page's own data, never an app.
+            if (given.redirect_uris.some((u) => ['file:', 'blob:'].includes(new URL(u).protocol))) {
+                throw new InvalidClientMetadataError('Return addresses can\'t be file: or blob:');
+            }
             // Every app is a public client, whatever it asked for: no secret to store or to leak.
             const client = {...given, token_endpoint_auth_method: 'none'};
             delete client.client_secret;
@@ -125,7 +139,7 @@ export const createOAuthProvider = (apps: AppStore): OAuthServerProvider => ({
             state: params.state,
             expiresAt: Date.now() + LOGIN_TTL_MS
         });
-        const destination = escapeHtml(new URL(params.redirectUri).host);
+        const destination = destinationOf(params.redirectUri);
         const html = `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -147,7 +161,7 @@ export const createOAuthProvider = (apps: AppStore): OAuthServerProvider => ({
 <body>
   <div class="card">
     <h1>arr-mcp</h1>
-    <p>Enter the access token to give <strong>${destination}</strong> control of your arr stack. Only continue if you started this yourself.</p>
+    <p>Enter the access token to give ${destination} control of your arr stack. Only continue if you started this yourself.</p>
     <form method="POST" action="/oauth/submit">
       <input type="hidden" name="login" value="${loginId}" />
       <input type="password" name="token" placeholder="Access token" required autofocus />
