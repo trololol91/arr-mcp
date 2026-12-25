@@ -38,14 +38,6 @@ describe('tools', () => {
         await expect(call('sonarr_get_health')).resolves.toEqual({text: JSON.stringify([{ok: 1}], null, 2), isError: false});
         await expect(call('sonarr_get_tags')).resolves.toEqual({text: 'unexpected request: GET /api/v3/tag', isError: true});
     });
-
-    it('refuses wrong arguments before any request', async () => {
-        const calls = fakeFetch({});
-        await expect(call('sonarr_get_series', {seriesId: 'x'})).resolves.toMatchObject({isError: true});
-        await expect(call('sonarr_get_series')).resolves.toMatchObject({isError: true});
-        await expect(call('sonarr_add_series', {tags: 'x'})).resolves.toMatchObject({isError: true});
-        expect(calls).toEqual([]);
-    });
 });
 
 describe('UI tools', () => {

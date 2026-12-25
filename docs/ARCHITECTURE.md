@@ -79,7 +79,8 @@ Regular tools are registered via `server.registerTool()` and appear in `ALL_TOOL
 1. Add an entry to the relevant `src/tools/*.ts` array following the `ToolModule` interface in `src/tools/types.ts`.
 2. No registration needed — `ALL_TOOLS` in `src/server.ts` is iterated automatically via `server.registerTool()`.
 3. For a UI app tool, use `registerAppTool()` in `server.ts` and update `TOOL_COUNT`.
-4. Add a test: a line in `src/tools/requests.spec.ts` for a tool that makes one request, otherwise its own.
+4. Add a row in `src/tools/all-tools.spec.ts`; the suite fails without one. It tests valid, wrong and missing arguments and a
+   service that fails. A tool that does more than pass one request on also gets its own test.
 5. Update the counts above and in README.md.
 
 ## Sign-in and requests
