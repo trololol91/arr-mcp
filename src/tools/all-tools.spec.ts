@@ -153,7 +153,11 @@ const services: Record<string, string> = {
     sonarr: 'Sonarr', radarr: 'Radarr', qbt: 'qBittorrent', seerr: 'Seerr', tmdb: 'TMDB', anilist: 'AniList'
 };
 
-interface Schema {properties?: Record<string, {type?: string}>; required?: string[]}
+interface Schema {
+    properties?: Record<string, {type?: string}>;
+    required?: string[];
+    additionalProperties?: unknown;
+}
 const schemas = new Map<string, Schema>();
 let client: Client;
 
@@ -212,6 +216,15 @@ it.each(all)('%s %j refuses wrong and missing arguments before any request', asy
         expect(text).toContain(key);
     }
     expect(calls).toEqual([]);
+});
+
+it.each(all)('%s %j refuses an argument that it does not have', async (name, args) => {
+    const calls = fakeFetch({});
+    const {text, isError} = await call(name, {...args, misspelled: false});
+    expect(isError).toBe(true);
+    expect(text).toContain('"misspelled"');
+    expect(calls).toEqual([]);
+    expect(schemas.get(name)?.additionalProperties).toBe(false);
 });
 
 describe('a service that fails', () => {

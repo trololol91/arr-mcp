@@ -31,7 +31,9 @@ const {version} = createRequire(import.meta.url)('../package.json') as {version:
 // +2 release browsers, +12 tmdb discover, +4 anilist
 export const TOOL_COUNT = ALL_TOOLS.length + 18;
 
-const toZodShape = (schema: ToolInputSchema): Record<string, z.ZodTypeAny> => {
+// Strict: an argument that a tool doesn't have is refused. Dropping it would run the tool with its
+// defaults, and for some tools the default deletes files.
+const toZod = (schema: ToolInputSchema): z.ZodObject => {
     const required = new Set(schema.required ?? []);
     const shape: Record<string, z.ZodTypeAny> = {};
 
@@ -58,7 +60,7 @@ const toZodShape = (schema: ToolInputSchema): Record<string, z.ZodTypeAny> => {
         shape[key] = required.has(key) ? zodType : zodType.optional();
     }
 
-    return shape;
+    return z.strictObject(shape);
 };
 
 type UiPages = Record<'sonarr' | 'radarr' | 'tmdbDiscover' | 'anilist', string>;
@@ -84,7 +86,7 @@ export const createMcpServer = (): McpServer => {
     for (const t of ALL_TOOLS) {
         server.registerTool(t.name, {
             description: t.description,
-            inputSchema: toZodShape(t.inputSchema)
+            inputSchema: toZod(t.inputSchema)
         }, async (args) => {
             try {
                 const result = await t.handle(args);
@@ -102,7 +104,7 @@ export const createMcpServer = (): McpServer => {
     registerAppTool(server, 'sonarr_interactive_search_ui', {
         title: 'Sonarr Release Browser',
         description: 'Show an interactive release table for an episode — click Grab to download.',
-        inputSchema: {episodeId: z.number().describe('Episode id from sonarr_get_episode')},
+        inputSchema: z.strictObject({episodeId: z.number().describe('Episode id from sonarr_get_episode')}),
         _meta: {ui: {resourceUri: 'ui://arr-mcp/sonarr-releases.html'}}
     }, async ({episodeId}) => {
         const raw = await sonarrGet(`/release?episodeId=${episodeId}`) as Record<string, unknown>[];
@@ -131,7 +133,7 @@ export const createMcpServer = (): McpServer => {
     registerAppTool(server, 'radarr_interactive_search_ui', {
         title: 'Radarr Release Browser',
         description: 'Show an interactive release table for a movie — click Grab to download.',
-        inputSchema: {movieId: z.number().describe('Movie id from radarr_find_movie')},
+        inputSchema: z.strictObject({movieId: z.number().describe('Movie id from radarr_find_movie')}),
         _meta: {ui: {resourceUri: 'ui://arr-mcp/radarr-releases.html'}}
     }, async ({movieId}) => {
         const raw = await radarrGet(`/release?movieId=${movieId}`) as Record<string, unknown>[];
@@ -203,7 +205,7 @@ export const createMcpServer = (): McpServer => {
         registerAppTool(server, `tmdb_${type}_ui`, {
             title: `TMDB ${title}`,
             description: `Browse ${title} — click Request to add to your library.`,
-            inputSchema: schema,
+            inputSchema: z.strictObject(schema),
             _meta: {ui: {resourceUri: 'ui://arr-mcp/tmdb-discover.html'}}
         }, async (args: Record<string, unknown>) => {
             const {page, ...filters} = args as {page?: number} & DiscoverFilters;
@@ -227,7 +229,7 @@ export const createMcpServer = (): McpServer => {
         registerAppTool(server, `anilist_${type}_ui`, {
             title: cfg.title,
             description: `${cfg.desc} — click Request to add via Seerr.`,
-            inputSchema: cfg.schema,
+            inputSchema: z.strictObject(cfg.schema),
             _meta: {ui: {resourceUri: 'ui://arr-mcp/anilist.html'}}
         }, async (args) => {
             const {hasNextPage, media} = await fetchAnilistUI(type, {

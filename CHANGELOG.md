@@ -6,6 +6,11 @@ renames that heading to the version and starts a new one. Put what someone must 
 
 ## Unreleased
 
+### Changes
+
+- A tool refuses an argument that it doesn't have, and names it. Before, a misspelled argument was ignored and the tool
+  ran with its defaults, which for some tools means deleting files (#35).
+
 ## 0.2.0
 
 ### Upgrade notes
