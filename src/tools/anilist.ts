@@ -119,16 +119,20 @@ export const ANILIST_PAGE_TYPES = ['trending', 'popular', 'seasonal', 'search'];
 /** The only type that uses each of these options. */
 const OPTION_TYPES = {query: 'search', season: 'seasonal', year: 'seasonal'} as const;
 
+const refuseUnusableOptions = (type: string, options: Record<string, unknown>): void => {
+    for (const [name, only] of Object.entries(OPTION_TYPES)) {
+        if (type !== only && options[name] !== undefined) {
+            throw new Error(`${name} works only with type "${only}", not "${type}"`);
+        }
+    }
+};
+
 export const fetchAnilistUI = async (
     type: string,
     opts: {page?: number; season?: string; year?: number; query?: string; sort?: string}
 ): Promise<{hasNextPage: boolean; media: AnilistMedia[]}> => {
     if (!ANILIST_PAGE_TYPES.includes(type)) throw new Error(`Unknown AniList UI type: ${type}`);
-    for (const [name, only] of Object.entries(OPTION_TYPES)) {
-        if (type !== only && opts[name as keyof typeof OPTION_TYPES] !== undefined) {
-            throw new Error(`${name} works only with type "${only}", not "${type}"`);
-        }
-    }
+    refuseUnusableOptions(type, opts);
     const page = opts.page ?? 1;
     const sort = [toGqlSort(type, opts.sort)];
     let data: PageResponse;
@@ -159,66 +163,41 @@ export const fetchAnilistUI = async (
     return {hasNextPage: data.Page.pageInfo.hasNextPage, media: data.Page.media.map(formatMedia)};
 };
 
+const LIST_TYPES = ['trending', 'popular', 'seasonal'];
+
 export const anilistTools: ToolModule[] = [
     {
-        name: 'anilist_trending',
-        description: 'Get currently trending anime from AniList.',
+        name: 'anilist_discover',
+        description: 'List anime from AniList. type: trending (right now), popular (all time), '
+            + 'seasonal (the current season, or the given season and year).',
         inputSchema: {
             type: 'object',
             properties: {
+                type: {type: 'string', description: 'trending, popular, or seasonal'},
+                season: {type: 'string', description: 'WINTER, SPRING, SUMMER, or FALL, only for type=seasonal. Defaults to current season.'},
+                year: {type: 'number', description: 'Year, only for type=seasonal. Defaults to current year.'},
                 page: {type: 'number', description: 'Page number (default 1)'},
                 perPage: {type: 'number', description: 'Results per page, max 50 (default 20)'}
-            }
+            },
+            required: ['type']
         },
         handle: async (args) => {
-            const data = await anilistQuery(PAGE_QUERY(), {
-                page: (args.page) ?? 1,
-                perPage: Math.min((args.perPage as number | undefined) ?? 20, 50),
-                sort: ['TRENDING_DESC']
-            }) as PageResponse;
-            return data.Page.media.map(formatMedia);
-        }
-    },
-    {
-        name: 'anilist_popular',
-        description: 'Get all-time most popular anime from AniList.',
-        inputSchema: {
-            type: 'object',
-            properties: {
-                page: {type: 'number', description: 'Page number (default 1)'},
-                perPage: {type: 'number', description: 'Results per page, max 50 (default 20)'}
+            const type = String(args.type);
+            if (!LIST_TYPES.includes(type)) {
+                throw new Error(`Unknown type: "${type}". Valid: ${LIST_TYPES.join(', ')}`);
             }
-        },
-        handle: async (args) => {
-            const data = await anilistQuery(PAGE_QUERY(), {
-                page: (args.page) ?? 1,
+            refuseUnusableOptions(type, args);
+            const variables = {
+                page: args.page ?? 1,
                 perPage: Math.min((args.perPage as number | undefined) ?? 20, 50),
-                sort: ['POPULARITY_DESC']
-            }) as PageResponse;
-            return data.Page.media.map(formatMedia);
-        }
-    },
-    {
-        name: 'anilist_seasonal',
-        description: 'Get anime airing in a specific season. Defaults to the current season.',
-        inputSchema: {
-            type: 'object',
-            properties: {
-                season: {type: 'string', description: 'Season: WINTER, SPRING, SUMMER, or FALL. Defaults to current season.'},
-                year: {type: 'number', description: 'Year. Defaults to current year.'},
-                page: {type: 'number', description: 'Page number (default 1)'},
-                perPage: {type: 'number', description: 'Results per page, max 50 (default 20)'}
-            }
-        },
-        handle: async (args) => {
-            const {season: defaultSeason, year: defaultYear} = currentSeason();
-            const data = await anilistQuery(SEASONAL_QUERY, {
-                season: (args.season) ?? defaultSeason,
-                year: (args.year) ?? defaultYear,
-                page: (args.page) ?? 1,
-                perPage: Math.min((args.perPage as number | undefined) ?? 20, 50),
-                sort: ['POPULARITY_DESC']
-            }) as PageResponse;
+                sort: [type === 'trending' ? 'TRENDING_DESC' : 'POPULARITY_DESC']
+            };
+            const now = currentSeason();
+            const data = await (type === 'seasonal'
+                ? anilistQuery(SEASONAL_QUERY, {
+                    ...variables, season: args.season ?? now.season, year: args.year ?? now.year
+                })
+                : anilistQuery(PAGE_QUERY(), variables)) as PageResponse;
             return data.Page.media.map(formatMedia);
         }
     },

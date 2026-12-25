@@ -20,15 +20,49 @@ const variables = (calls: Call[]): unknown => (calls[0]?.body as {variables: unk
 
 describe('lists', () => {
     it.each([
-        ['anilist_trending', 'TRENDING_DESC'], ['anilist_popular', 'POPULARITY_DESC'], ['anilist_seasonal', 'POPULARITY_DESC']
-    ])('%s sorts by %s, 50 at most', async (tool, sort) => {
+        ['trending', 'TRENDING_DESC'], ['popular', 'POPULARITY_DESC'], ['seasonal', 'POPULARITY_DESC']
+    ])('%s sorts by %s, 50 at most', async (type, sort) => {
         const calls = fakeFetch(answer([full, bare]));
-        const list = await run(tool, {perPage: 99});
+        const list = await run('anilist_discover', {type, perPage: 99});
         expect(variables(calls)).toMatchObject({page: 1, perPage: 50, sort: [sort]});
         expect(list).toMatchObject([
             {anilistId: 1, title: {romaji: 'Ro', english: 'En'}, season: 'FALL 2020', studio: 'St', img: 'https://img.test/1.jpg'},
             {anilistId: 3, title: {romaji: 'Only', english: null}, episodes: null, season: null, studio: null, img: null}
         ]);
+    });
+
+    it('seasonal takes a season and a year, the current ones by default', async () => {
+        vi.useFakeTimers({toFake: ['Date'], now: new Date('2026-04-15T12:00:00Z')});
+        const calls = fakeFetch(answer([]));
+        await run('anilist_discover', {type: 'seasonal'});
+        await run('anilist_discover', {type: 'seasonal', season: 'FALL', year: 2019, page: 2});
+        await run('anilist_discover', {type: 'popular'});
+        vi.useRealTimers();
+        const sort = ['POPULARITY_DESC'];
+        expect(calls.map((c) => (c.body as {variables: unknown}).variables)).toEqual([
+            {season: 'SPRING', year: 2026, page: 1, perPage: 20, sort},
+            {season: 'FALL', year: 2019, page: 2, perPage: 20, sort},
+            {page: 1, perPage: 20, sort}
+        ]);
+        // AniList ignores variables that the query doesn't use, so the query has to filter on them.
+        const filters = calls.map((c) =>
+            (c.body as {query: string}).query.includes('season: $season, seasonYear: $year'));
+        expect(filters).toEqual([true, true, false]);
+    });
+
+    it('refuses an unknown type, and a season or year for the other lists', async () => {
+        const calls = fakeFetch(answer([]));
+        for (const type of ['search', 'constructor', undefined]) {
+            await expect(run('anilist_discover', {type, year: 2019}))
+                .rejects.toThrow(`Unknown type: "${type}". Valid: trending, popular, seasonal`);
+        }
+        for (const type of ['trending', 'popular']) {
+            for (const [name, value] of [['season', 'FALL'], ['year', 2019]] as const) {
+                await expect(run('anilist_discover', {type, [name]: value}))
+                    .rejects.toThrow(`${name} works only with type "seasonal", not "${type}"`);
+            }
+        }
+        expect(calls).toEqual([]);
     });
 
     it('search adds the recommendations', async () => {
@@ -95,9 +129,9 @@ it('removes markup from a description', async () => {
 
 it('reports errors from AniList, also those in a 200 answer', async () => {
     fakeFetch({'POST /': status(429, 'slow down')});
-    await expect(run('anilist_trending')).rejects.toThrow('AniList API error 429: slow down');
+    await expect(run('anilist_discover', {type: 'trending'})).rejects.toThrow('AniList API error 429: slow down');
     fakeFetch({'POST /': {data: null, errors: [{message: 'a'}, {message: 'b'}]}});
-    await expect(run('anilist_trending')).rejects.toThrow('a; b');
+    await expect(run('anilist_discover', {type: 'trending'})).rejects.toThrow('a; b');
 });
 
 it.each([['01', 'WINTER'], ['04', 'SPRING'], ['09', 'SUMMER'], ['10', 'FALL']])('month %s is %s', (month, season) => {
