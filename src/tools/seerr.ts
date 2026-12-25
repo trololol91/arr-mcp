@@ -2,6 +2,14 @@ import {SeerrError, serrGet, serrPost} from '../services/seerr.js';
 import {text} from './args.js';
 import type {DiscoverPage, ToolModule} from './types.js';
 
+/** TMDB numbers movies and shows separately, so a guess here would pick the wrong title. */
+const isMovie = (mediaType: unknown): boolean => {
+    if (mediaType !== 'movie' && mediaType !== 'tv') {
+        throw new Error(`mediaType must be "movie" or "tv", got ${JSON.stringify(mediaType)}`);
+    }
+    return mediaType === 'movie';
+};
+
 export const serrTools: ToolModule[] = [
     {
         name: 'seerr_search',
@@ -191,7 +199,7 @@ export const serrTools: ToolModule[] = [
             required: ['tmdbId', 'mediaType']
         },
         handle: async (args) => {
-            const path = args.mediaType === 'movie' ? `/movie/${text(args.tmdbId)}` : `/tv/${text(args.tmdbId)}`;
+            const path = isMovie(args.mediaType) ? `/movie/${text(args.tmdbId)}` : `/tv/${text(args.tmdbId)}`;
             const details = await serrGet(path) as {overview?: string};
             return details.overview ?? '';
         }
@@ -208,7 +216,7 @@ export const serrTools: ToolModule[] = [
             required: ['tmdbId', 'mediaType']
         },
         handle: async (args) => {
-            const path = args.mediaType === 'movie'
+            const path = isMovie(args.mediaType)
                 ? `/movie/${text(args.tmdbId)}/ratingscombined`
                 : `/tv/${text(args.tmdbId)}/ratings`;
             try {
@@ -231,7 +239,7 @@ export const serrTools: ToolModule[] = [
             required: ['tmdbId', 'mediaType']
         },
         handle: async (args) => {
-            if (args.mediaType === 'movie') {
+            if (isMovie(args.mediaType)) {
                 return serrPost('/request', {mediaType: 'movie', mediaId: args.tmdbId});
             }
             const details = await serrGet(`/tv/${text(args.tmdbId)}`) as {externalIds?: {tvdbId?: number}};
