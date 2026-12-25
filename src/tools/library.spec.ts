@@ -103,16 +103,22 @@ describe('sonarr_remove_series', () => {
     });
 
     it('deletes the files of one season only', async () => {
-        const list = 'GET /api/v3/episodefile?seriesId=9&seasonNumber=2';
-        const calls = fakeFetch({[list]: [{id: 5}, {id: 6}], 'DELETE /api/v3/episodefile/bulk': null});
+        // Like Sonarr: the files of all seasons, whatever else the query says.
+        const list = 'GET /api/v3/episodefile';
+        const others = [[3, 0], [4, 1], [7, 3]].map(([id, seasonNumber]) => ({id, seasonNumber}));
+        const files = [...others, {id: 5, seasonNumber: 2}, {id: 6, seasonNumber: 2}];
+        const calls = fakeFetch({[list]: files, 'DELETE /api/v3/episodefile/bulk': null});
         await expect(run('sonarr_remove_series', {seriesId: 9, seasonNumber: 2})).resolves.toEqual({message: 'Deleted 2 file(s) for season 2'});
         expect(writes(calls).map((c) => c.body)).toEqual([{episodeFileIds: [5, 6]}]);
-        fakeFetch({[list]: []});
+        await run('sonarr_remove_series', {seriesId: 9, seasonNumber: 0});
+        expect(writes(calls)[1]?.body).toEqual({episodeFileIds: [3]});
+        const none = fakeFetch({[list]: others});
         await expect(run('sonarr_remove_series', {seriesId: 9, seasonNumber: 2})).resolves.toEqual({message: 'No files found for that season'});
+        expect(writes(none)).toEqual([]);
     });
 
     it('says that the files of a season are kept with deleteFiles false', async () => {
-        const calls = fakeFetch({'GET /api/v3/episodefile?seriesId=9&seasonNumber=2': [{id: 5}]});
+        const calls = fakeFetch({'GET /api/v3/episodefile': [{id: 4, seasonNumber: 1}, {id: 5, seasonNumber: 2}]});
         await expect(run('sonarr_remove_series', {seriesId: 9, seasonNumber: 2, deleteFiles: false})).resolves.toEqual({
             message: 'Nothing deleted: deleteFiles is false, so the 1 file(s) for season 2 are kept'
         });

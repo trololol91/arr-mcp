@@ -17,6 +17,9 @@ In TMDB pages that are already open in a chat, "Request" shows an error after th
 
 ### Changes
 
+- `sonarr_remove_series` with a `seasonNumber` deletes the files of that season only. In 0.1.0 to 0.2.0 it deletes the
+  files of all seasons, because Sonarr ignores the season in that request. Don't delete a season with those releases, and
+  if you did, check the show's other seasons (#61).
 - 57 tools instead of 92 (#7). The next points say which ones were merged.
 - One tool for all TMDB pages and one for all AniList pages, with the list as `type`. The old names are gone:
   `tmdb_popular_movies_ui` is now `tmdb_discover_ui` with the type `popular_movies`, `anilist_search_ui` is

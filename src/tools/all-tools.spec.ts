@@ -95,7 +95,7 @@ const others: [string, Args, Args][] = [
     ['sonarr_update_series', {seriesId: 9}, {'GET /api/v3/series/9': {}, 'PUT /api/v3/series/9': {}}],
     ['sonarr_remove_series', {seriesId: 9}, {'DELETE /api/v3/series/9?deleteFiles=true&addImportListExclusion=false': null}],
     ['sonarr_remove_series', {seriesId: 9, monitor: 'none'}, {'GET /api/v3/series/9': {}, 'PUT /api/v3/series/9': {}}],
-    ['sonarr_remove_series', {seriesId: 9, seasonNumber: 2}, {'GET /api/v3/episodefile?seriesId=9&seasonNumber=2': [{id: 5}], 'DELETE /api/v3/episodefile/bulk': null}],
+    ['sonarr_remove_series', {seriesId: 9, seasonNumber: 2}, {'GET /api/v3/episodefile?seriesId=9': [{id: 5, seasonNumber: 2}], 'DELETE /api/v3/episodefile/bulk': null}],
     ['sonarr_interactive_search', {episodeId: 1}, {'GET /api/v3/release?episodeId=1': []}],
     ['sonarr_interactive_search_ui', {episodeId: 1}, {'GET /api/v3/release?episodeId=1': []}],
     ['radarr_list', {type: 'calendar'}, {'GET /api/v3/calendar': []}],
