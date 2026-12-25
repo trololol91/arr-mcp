@@ -107,3 +107,15 @@ export const openUi = async (
     await page.setContent(host(literal(html), literal(args), literal(await call(name, args))));
     return page.frameLocator('iframe');
 };
+
+/** The buttons and fields that can't be seen without scrolling sideways, and where they end. */
+export const offScreen = async (page: Page, ui: FrameLocator): Promise<string[]> => {
+    const width = page.viewportSize()?.width ?? 0;
+    const off: string[] = [];
+    for (const control of await ui.locator('button, input').all()) {
+        const box = await control.boundingBox();
+        if (box && box.x >= 0 && box.x + box.width <= width) continue;
+        off.push(`${await control.textContent()} ends at ${box ? Math.round(box.x + box.width) : 'nowhere'}`);
+    }
+    return off;
+};
