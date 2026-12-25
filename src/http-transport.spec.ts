@@ -65,21 +65,27 @@ afterEach(() => {
 const form = (path: string, fields: Record<string, string>): Promise<Response> =>
     fetch(base + path, {method: 'POST', body: new URLSearchParams(fields), redirect: 'manual'});
 
+const registration = (details: object): Promise<Response> => fetch(`${base}/register`, {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({token_endpoint_auth_method: 'none', ...details})
+});
 const register = async (): Promise<string> => {
-    const res = await fetch(`${base}/register`, {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({redirect_uris: [callback], token_endpoint_auth_method: 'none'})
-    });
+    const res = await registration({redirect_uris: [callback]});
     return (await res.json() as {client_id: string}).client_id;
 };
 
 const verifier = randomBytes(32).toString('base64url');
-const authorize = (client: string, extra: Record<string, string> = {}): Promise<Response> => {
-    const query = new URLSearchParams({
+/** Opens the login page. An extra field that is undefined is left out. */
+const authorize = (
+    client: string, extra: Record<string, string | undefined> = {}
+): Promise<Response> => {
+    const fields = {
         client_id: client, redirect_uri: callback, response_type: 'code', code_challenge_method: 'S256',
         code_challenge: createHash('sha256').update(verifier).digest('base64url'), ...extra
-    });
+    };
+    const query = new URLSearchParams(Object.entries(fields)
+        .filter((field): field is [string, string] => field[1] !== undefined));
     return fetch(`${base}/authorize?${query.toString()}`, {redirect: 'manual'});
 };
 
@@ -189,6 +195,44 @@ describe('login', () => {
         expect((await authorize(client, {redirect_uri: 'https://other.test/'})).status).toBe(400);
     });
 
+    it('shows no login page to an app that is not registered', async () => {
+        const res = await authorize('unknown');
+        expect([res.status, res.headers.get('location')]).toEqual([400, null]);
+        expect(await res.json()).toMatchObject({error: 'invalid_client'});
+    });
+
+    it.each([
+        ['no challenge', {code_challenge: undefined}],
+        ['no method', {code_challenge_method: undefined}],
+        ['the plain method', {code_challenge_method: 'plain'}]
+    ])('shows no login page to an app that sends %s', async (_name, extra) => {
+        const res = await authorize(await register(), extra);
+        expect(res.status).toBe(302);
+        const target = new URL(res.headers.get('location') ?? '');
+        expect(target.origin + target.pathname).toBe(callback);
+        expect(target.searchParams.get('error')).toBe('invalid_request');
+        expect(target.searchParams.has('code')).toBe(false);
+    });
+
+    it('gives no tokens for a code without its verifier', async () => {
+        const client = await register();
+        const code = await login(client);
+        const res = await form('/token', {grant_type: 'authorization_code', client_id: client, code});
+        expect(res.status).toBe(400);
+        expect(await res.json()).toMatchObject({error: 'invalid_request'});
+        expect(apps.list()).toEqual([]);
+        await granted(await exchange(client, code));   // only the verifier was missing
+    });
+
+    it.each([
+        [['javascript:alert(1)']], [['data:text/html,x']], [['vbscript:x']], [['not an address']],
+        [['/callback']], [[callback, 'javascript:alert(1)']], [callback], [undefined]
+    ])('registers no app with the return addresses %j', async (addresses) => {
+        const res = await registration({redirect_uris: addresses});
+        expect(res.status).toBe(400);
+        expect(await res.json()).toMatchObject({error: 'invalid_client_metadata'});
+    });
+
     it('shows where the token goes and allows no scripts or frames', async () => {
         const res = await authorize(await register(), {state: '"><script>'});
         const html = await res.text();
@@ -279,13 +323,9 @@ describe('tokens', () => {
     });
 
     it('need no app secret, whatever the app asked for', async () => {
-        const res = await fetch(`${base}/register`, {
-            method: 'POST',
-            headers: {'Content-Type': 'application/json'},
-            body: JSON.stringify({
-                redirect_uris: [callback], client_secret: 'made-up-secret',
-                token_endpoint_auth_method: 'client_secret_post'
-            })
+        const res = await registration({
+            redirect_uris: [callback], client_secret: 'made-up-secret',
+            token_endpoint_auth_method: 'client_secret_post'
         });
         const client = await res.json() as Record<string, string>;
         expect(client.token_endpoint_auth_method).toBe('none');
