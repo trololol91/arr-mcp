@@ -36,7 +36,7 @@ for (const [size, viewport] of Object.entries(sizes)) test.describe(size, () => 
     }
 
     test('TMDB: look closer, request, filter and page', async ({page}) => {
-        const {ui} = await openUi(page, client, 'tmdb_popular_movies_ui');
+        const {ui, calls} = await openUi(page, client, 'tmdb_popular_movies_ui');
         const card = (title: string) => ui.locator('.card').filter({hasText: title});
         await expect(ui.locator('.card')).toHaveCount(3);
         await expect(card('Movie 11')).toContainText('Available');
@@ -48,6 +48,7 @@ for (const [size, viewport] of Object.entries(sizes)) test.describe(size, () => 
         await expect(card('Movie 10')).toContainText('91%');
         await card('Movie 10').getByRole('button', {name: 'Request'}).click();
         await expect(card('Movie 10')).toContainText('Requested');
+        expect(calls).toContain('seerr_request_by_tmdb {"tmdbId":10,"mediaType":"movie"}');
         await card('<b>Bold</b>').getByRole('button', {name: 'Request'}).click();
         await expect(card('<b>Bold</b>')).toContainText('Quota used up');
         await expect(card('<b>Bold</b>')).not.toContainText('Requested');
