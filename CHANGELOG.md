@@ -20,6 +20,8 @@ add it again. Permissions that you gave to the old tools have to be given again.
   genre for `trending` or a content rating for TV. Before, some of them ignored it (#7).
 - A tool refuses an argument that it doesn't have, and names it. Before, a misspelled argument was ignored and the tool
   ran with its defaults, which for some tools means deleting files (#35).
+- The login page also says where the login goes when that is not a website: it shows the whole address that opens the app.
+  Apps can't register `file:` and `blob:` return addresses any more (#19).
 - `seerr_get_ratings` answers "no ratings" only when Seerr says so with the status 404. Before, any error with `404` in
   its text, such as one for the id 14043, was hidden that way too (#38).
 - `seerr_request_by_tmdb`, `seerr_get_overview` and `seerr_get_ratings` refuse a `mediaType` other than `movie` and `tv`.

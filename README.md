@@ -169,14 +169,33 @@ Changes arrive as pull requests. Both jobs must pass and the owner must approve.
 
 ## Releases
 
-1. A pull request sets the version in `package.json` and `package-lock.json` (`npm version X.Y.Z --no-git-tag-version`)
+1. Go through the checklist below with an image built from `main`, and note the tested commit in the release pull request.
+   If anything but the version and `CHANGELOG.md` changes after it, repeat the checks that it affects.
+2. A pull request sets the version in `package.json` and `package-lock.json` (`npm version X.Y.Z --no-git-tag-version`)
    and renames "Unreleased" in `CHANGELOG.md` to that version. `scripts/release.sh check vX.Y.Z` checks both.
-2. After it is merged, the tag `vX.Y.Z` is pushed on that commit of `main`. The release workflow tests the commit again.
-3. The `publish` job waits until the owner approves it on GitHub. Only then are the image
+3. After it is merged, the tag `vX.Y.Z` is pushed on that commit of `main`. The release workflow tests the commit again.
+4. The `publish` job waits until the owner approves it on GitHub. Only then are the image
    (`ghcr.io/trololol91/arr-mcp`, tags `X.Y.Z`, `X.Y` and `latest`) and the GitHub release published.
 
-Step 3 depends on repository settings: an environment named `release` with the owner as required reviewer, limited to
+Step 4 depends on repository settings: an environment named `release` with the owner as required reviewer, limited to
 tags `v*`, without a bypass for administrators.
+
+### Checklist before a release
+
+The automatic tests use stand-ins and made-up data. These checks need the real thing:
+
+- [ ] **Updating**, before anything else: with an app that signed in before the update and wasn't used for more than a day,
+      so that it has to refresh its token. It still works, unless the "Upgrade notes" in `CHANGELOG.md` say otherwise.
+- [ ] **Sign in** with a real chat app: remove the connector, add it again and enter the access token. The login page shows
+      where the login goes.
+- [ ] **One tool per service** in that chat app. These only read: `sonarr_get_health`, `radarr_get_health`,
+      `qbt_list_torrents`, `seerr_get_requests`, `tmdb_discover_movie`, `anilist_trending`.
+- [ ] **The pages**, in light and in dark, on a phone and on a computer: `sonarr_interactive_search_ui`,
+      `radarr_interactive_search_ui`, `tmdb_discover_ui`, `anilist_discover_ui`. Everything can be read, and pictures load.
+      Pick an episode and a movie that have releases. "Grab" and "Request" act on the real services: don't click them
+      unless you mean to.
+
+A bug found here gets an issue, and a test if one can catch it.
 
 ## Security
 

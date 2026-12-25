@@ -34,6 +34,7 @@ src/
     tmdb.ts             3 TMDB tools (discover_page, discover_movie, discover_tv) + fetchTmdbDiscoverPage/applyCommonFilters helpers
 ui/
   call-tool.ts          Runs a tool from a page; a failed call is thrown as an error
+  call-tool.spec.ts     Its unit tests, which run with the ones in src/
   sonarr-releases/      Release browser iframe for Sonarr interactive search
     index.html          Vite entry
     main.ts             App class, release table, Grab logic
@@ -50,7 +51,7 @@ e2e/
   fakes.ts              Stand-ins for all services, with made-up data
   helpers.ts            MCP client, and the chat app's side of a UI page
   server.spec.ts        Sign-in in a browser, refused clients, one call per service
-  ui.spec.ts            Each page in a browser
+  ui.spec.ts            Each page in a browser, at phone and desktop width
   replaced.spec.ts      A signed-in and a disconnected app after the container was replaced, on the same volume
 scripts/
   build-ui.ts           Bundles all 4 UI apps to single-file HTML (Vite)
