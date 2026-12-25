@@ -5,6 +5,16 @@ const apiKey = (): string => {
     return key;
 };
 
+/** An answer from Seerr with an error status. */
+export class SeerrError extends Error {
+    readonly status: number;
+
+    constructor(message: string, status: number) {
+        super(message);
+        this.status = status;
+    }
+}
+
 const serrFetch = async (method: string, path: string, body?: unknown): Promise<unknown> => {
     const url = `${baseUrl()}/api/v1${path}`;
     const res = await fetch(url, {
@@ -17,7 +27,7 @@ const serrFetch = async (method: string, path: string, body?: unknown): Promise<
     });
     if (!res.ok) {
         const text = await res.text();
-        throw new Error(`Seerr ${method} ${path} → ${res.status}: ${text}`);
+        throw new SeerrError(`Seerr ${method} ${path} → ${res.status}: ${text}`, res.status);
     }
     const text = await res.text();
     return text ? JSON.parse(text) : null;

@@ -69,6 +69,17 @@ describe('details', () => {
         await expect(run('seerr_get_ratings', {tmdbId: 1, mediaType: 'tv'})).resolves.toEqual({});
         await expect(run('seerr_get_ratings', {tmdbId: 2, mediaType: 'tv'})).rejects.toThrow('500');
     });
+
+    it('counts only the status 404 as no ratings, not a 404 in the path or the answer', async () => {
+        fakeFetch({
+            'GET /api/v1/movie/14043/ratingscombined': status(500, 'broken'),
+            'GET /api/v1/tv/14043/ratings': status(500, 'broken'),
+            'GET /api/v1/tv/2/ratings': status(500, 'upstream said 404')
+        });
+        await expect(run('seerr_get_ratings', {tmdbId: 14043, mediaType: 'movie'})).rejects.toThrow('→ 500: broken');
+        await expect(run('seerr_get_ratings', {tmdbId: 14043, mediaType: 'tv'})).rejects.toThrow('→ 500: broken');
+        await expect(run('seerr_get_ratings', {tmdbId: 2, mediaType: 'tv'})).rejects.toThrow('→ 500: upstream said 404');
+    });
 });
 
 describe('requests that look something up first', () => {

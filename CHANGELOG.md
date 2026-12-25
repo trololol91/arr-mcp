@@ -12,6 +12,8 @@ renames that heading to the version and starts a new one. Put what someone must 
   ran with its defaults, which for some tools means deleting files (#35).
 - The login page also says where the login goes when that is not a website: it shows the whole address that opens the app.
   Apps can't register `file:` and `blob:` return addresses any more (#19).
+- `seerr_get_ratings` answers "no ratings" only when Seerr says so with the status 404. Before, any error with `404` in
+  its text, such as one for the id 14043, was hidden that way too (#38).
 
 ## 0.2.0
 
