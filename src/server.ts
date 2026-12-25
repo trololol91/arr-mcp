@@ -175,7 +175,7 @@ export const createMcpServer = (): McpServer => {
         runtime_gte: z.number().optional().describe('Minimum runtime in minutes'),
         runtime_lte: z.number().optional().describe('Maximum runtime in minutes'),
         certification: z.string().optional().describe('Content rating, movies only, e.g. "PG-13", "R"'),
-        certification_country: z.string().optional().describe('Country whose certification system to use (default "US")'),
+        certification_country: z.string().optional().describe('Country whose certification system to use, movies only (default "US")'),
         watch_providers: z.array(z.string()).optional().describe('Streaming service names to filter by, e.g. ["Netflix", "Max"]'),
         watch_region: z.string().optional().describe('Country code for watch provider availability (default "US")')
     };
@@ -186,7 +186,8 @@ export const createMcpServer = (): McpServer => {
             + 'Types for movies and TV: trending (this week), trending_day (today). '
             + 'Movies: trending_movies (this week), trending_movies_day (today), popular_movies, upcoming, top_rated_movies. '
             + 'TV: trending_tv (this week), trending_tv_day (today), popular_tv, airing_tv (currently airing), top_rated_tv. '
-            + 'Filters and sort_by work only with popular_movies, popular_tv, upcoming and airing_tv; other types refuse them.',
+            + 'Filters and sort_by work only with popular_movies, popular_tv, upcoming and airing_tv; other types refuse them. '
+            + 'Content ratings (certification) are for movies only.',
         inputSchema: z.strictObject({
             type: z.enum(TMDB_PAGE_TYPES).describe('The list to show'),
             page: z.number().optional().describe('Page number (default 1)'),

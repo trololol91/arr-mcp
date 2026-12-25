@@ -94,13 +94,15 @@ describe('UI tools', () => {
     it('offers a content rating for movies only', async () => {
         const {tools} = await client.listTools();
         const ratings = tools.flatMap((t) => Object.entries(t.inputSchema.properties ?? {})
-            .filter(([name]) => name === 'certification')
-            .map(([, prop]) => [t.name, (prop as {description: string}).description] as const));
-        expect(ratings.map(([name]) => name).sort())
-            .toEqual(['tmdb_discover_movie', 'tmdb_discover_page', 'tmdb_discover_ui']);
-        for (const [, description] of ratings) {
-            expect(description).toContain('movies only');
-            expect(description).not.toContain('TV-');
+            .filter(([name]) => name.startsWith('certification'))
+            .map(([name, prop]) => [`${t.name} ${name}`, (prop as {description: string}).description] as const));
+        expect(ratings.map(([name]) => name).sort()).toEqual(
+            ['tmdb_discover_movie', 'tmdb_discover_page', 'tmdb_discover_ui']
+                .flatMap((tool) => [`${tool} certification`, `${tool} certification_country`])
+        );
+        for (const [name, description] of ratings) {
+            expect(description, name).toContain('movies only');
+            expect(description, name).not.toContain('TV-');
         }
         const calls = fakeFetch({});
         const {text, isError} = await call('tmdb_discover_tv', {certification: 'TV-MA'});
