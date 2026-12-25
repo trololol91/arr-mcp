@@ -261,7 +261,7 @@ export const sonarrTools: ToolModule[] = [
             properties: {
                 seriesId: {type: 'number', description: 'Series id from sonarr_find_series'},
                 monitor: {type: 'string', description: 'New monitor preset: all, future, first, latest, none. future turns off every season that the series has now, also for episodes that have not aired yet. With seasonNumber only all or none. Updates monitoring without deleting anything.'},
-                seasonNumber: {type: 'number', description: 'Target a specific season. Combined with monitor=all: monitors the season. With monitor=none: unmonitors it. Without monitor: deletes the season\'s files.'},
+                seasonNumber: {type: 'number', description: 'Target a specific season. Combined with monitor=all: monitors the season, which has an effect only when the series itself is monitored (sonarr_update_series). With monitor=none: unmonitors it. Without monitor: deletes the season\'s files.'},
                 deleteFiles: {type: 'boolean', description: 'Delete media files from disk when removing a season or series (default: true)'}
             },
             required: ['seriesId']
@@ -299,7 +299,7 @@ export const sonarrTools: ToolModule[] = [
                             case 'first':    monitored = s.seasonNumber === 1; break;
                             case 'latest':   monitored = s.seasonNumber === maxSeason; break;
                             case 'future':   monitored = false; break;
-                            default:         throw new Error(`no seasons known for monitor ${monitor}`);
+                            default:         throw new Error(`unhandled monitor preset ${monitor}`);
                         }
                         return {...s, monitored};
                     });

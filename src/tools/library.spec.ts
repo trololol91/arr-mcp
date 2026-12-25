@@ -166,6 +166,7 @@ describe('sonarr_remove_series', () => {
         expect(descriptions).not.toMatch(/missing|existing/);
         expect(descriptions).toContain('With seasonNumber only all or none');
         expect(descriptions).toContain('future turns off every season');
+        expect(descriptions).toContain('only when the series itself is monitored');
     });
 
     it('removes the whole series, keeping the files when asked', async () => {
