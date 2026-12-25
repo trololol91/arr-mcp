@@ -76,7 +76,6 @@ const arr = {
     'GET /api/v3/rootfolder': [{path: '/media'}],
     'GET /api/v3/tag': [{id: 1, label: 'local'}]
 };
-const releases = {'GET /api/v3/release': [{guid: 'g'}]};
 const page = {page: 1, totalPages: 1, total_pages: 1, results: []};
 const seerr = (path: string): Args => ({
     [`GET /api/v1${path}`]: page,
@@ -90,23 +89,23 @@ const show = {
 const tmdb = (path: string): Args => ({[`GET /3${path}`]: page, 'GET /api/v1/media': {}});
 const anime = {'POST /': {data: {Page: {pageInfo: {hasNextPage: false}, media: []}}}};
 
-// The other tools: every request they make, with its answer. What they do with the answers is
-// tested next to each service.
+// The other tools: every request they make, with its answer. A request without its query here has
+// it checked next to the service, like what the tool does with the answers.
 const others: [string, Args, Args][] = [
-    ['sonarr_get_episode', {seriesId: 9, season: 1, episode: 2}, {'GET /api/v3/episode': [{episodeNumber: 2}]}],
+    ['sonarr_get_episode', {seriesId: 9, season: 1, episode: 2}, {'GET /api/v3/episode?seriesId=9&seasonNumber=1': [{episodeNumber: 2}]}],
     ['sonarr_get_calendar', {}, {'GET /api/v3/calendar': []}],
     ['sonarr_add_series', {tvdbId: 3, title: 'T', tags: ['local']}, {...arr, 'POST /api/v3/series': {}}],
     ['sonarr_update_series', {seriesId: 9}, {'GET /api/v3/series/9': {}, 'PUT /api/v3/series/9': {}}],
-    ['sonarr_remove_series', {seriesId: 9}, {'DELETE /api/v3/series/9': null}],
+    ['sonarr_remove_series', {seriesId: 9}, {'DELETE /api/v3/series/9?deleteFiles=true&addImportListExclusion=false': null}],
     ['sonarr_remove_series', {seriesId: 9, monitor: 'none'}, {'GET /api/v3/series/9': {}, 'PUT /api/v3/series/9': {}}],
-    ['sonarr_remove_series', {seriesId: 9, seasonNumber: 2}, {'GET /api/v3/episodefile': [{id: 5}], 'DELETE /api/v3/episodefile/bulk': null}],
-    ['sonarr_interactive_search', {episodeId: 1}, releases],
-    ['sonarr_interactive_search_ui', {episodeId: 1}, releases],
+    ['sonarr_remove_series', {seriesId: 9, seasonNumber: 2}, {'GET /api/v3/episodefile?seriesId=9&seasonNumber=2': [{id: 5}], 'DELETE /api/v3/episodefile/bulk': null}],
+    ['sonarr_interactive_search', {episodeId: 1}, {'GET /api/v3/release?episodeId=1': []}],
+    ['sonarr_interactive_search_ui', {episodeId: 1}, {'GET /api/v3/release?episodeId=1': []}],
     ['radarr_get_calendar', {}, {'GET /api/v3/calendar': []}],
     ['radarr_add_movie', {tmdbId: 3, title: 'M', tags: ['local']}, {...arr, 'POST /api/v3/movie': {}}],
     ['radarr_update_movie', {movieId: 9}, {'GET /api/v3/movie/9': {}, 'PUT /api/v3/movie/9': {}}],
-    ['radarr_interactive_search', {movieId: 1}, releases],
-    ['radarr_interactive_search_ui', {movieId: 1}, releases],
+    ['radarr_interactive_search', {movieId: 1}, {'GET /api/v3/release?movieId=1': []}],
+    ['radarr_interactive_search_ui', {movieId: 1}, {'GET /api/v3/release?movieId=1': []}],
     ['seerr_trending', {}, seerr('/discover/trending')],
     ['seerr_popular_movies', {}, seerr('/discover/movies')],
     ['seerr_upcoming_movies', {}, seerr('/discover/movies/upcoming')],
@@ -193,7 +192,7 @@ describe('valid arguments', () => {
         const calls = fakeFetch(routes);
         const {text, isError} = await call(name, args);
         expect(isError, text).toBe(false);
-        expect(asked(calls).map((c) => c.split('?')[0]).sort()).toEqual(Object.keys(routes).sort());
+        expect(asked(calls).map((c) => c in routes ? c : c.split('?')[0]).sort()).toEqual(Object.keys(routes).sort());
     });
 });
 
@@ -233,6 +232,19 @@ describe('a service that fails', () => {
         expect(text).toContain('500: broken');
         expect(text).not.toContain('-key');
         if (readsFirst) expect(writes(calls)).toEqual([]);
+    });
+
+    const isWrite = (route: string): boolean => !route.startsWith('GET');
+    const readThenWrite = others.filter(([, , routes]) =>
+        Object.keys(routes).some(isWrite) && !Object.keys(routes).every(isWrite));
+
+    it.each(readThenWrite)('%s %j reports a change that fails', async (name, args, routes) => {
+        const calls = fakeFetch(Object.fromEntries(Object.entries(routes).map(([route, answer]) =>
+            [route, isWrite(route) ? status(500, 'broken') : answer])));
+        const {text, isError} = await call(name, args);
+        expect(isError).toBe(true);
+        expect(text).toContain('500: broken');
+        expect(writes(calls)).toHaveLength(1);
     });
 
     it.each(all)('%s %j reports that it is down', async (name, args, readsFirst) => {

@@ -72,8 +72,9 @@ describe('anilist_ui_page', () => {
 });
 
 it('removes markup from a description', async () => {
-    fakeFetch({'POST /': {data: {Media: {description: 'a<br><i>b</i>'}}}});
+    const calls = fakeFetch({'POST /': {data: {Media: {description: 'a<br><i>b</i>'}}}});
     await expect(run('anilist_get_description', {id: 1})).resolves.toBe('ab');
+    expect(variables(calls)).toEqual({id: 1});
     fakeFetch({'POST /': {data: {Media: {description: null}}}});
     await expect(run('anilist_get_description', {id: 1})).resolves.toBe('');
 });

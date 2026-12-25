@@ -1,13 +1,17 @@
-import {describe, expect, it} from 'vitest';
+import {readFile} from 'node:fs/promises';
+
+import {describe, expect, it, vi} from 'vitest';
 
 import {fakeFetch} from '../testing/fetch.js';
 import {runner} from '../testing/tools.js';
 import {qbtTools} from './qbittorrent.js';
 import {radarrTools} from './radarr.js';
-import {serrTools} from './seerr.js';
 import {sonarrTools} from './sonarr.js';
 
-const run = runner([...sonarrTools, ...radarrTools, ...serrTools, ...qbtTools]);
+vi.mock('node:fs/promises', () => ({readFile: vi.fn()}));
+
+const run = runner([...sonarrTools, ...radarrTools, ...qbtTools]);
+
 describe('requests', () => {
     it('refuses a call without its id instead of asking for "undefined"', async () => {
         const calls = fakeFetch({});
@@ -29,7 +33,12 @@ describe('requests', () => {
         await expect(run('radarr_interactive_search', {movieId: 1})).resolves.toEqual([{guid: 'a'}]);
     });
 
-    it('explains when the VPN port file is missing', async () => {
-        await expect(run('qbt_sync_vpn_port')).rejects.toThrow('Could not read gluetun forwarded port');
+    it('changes nothing when the VPN port file is missing or has no port', async () => {
+        const calls = fakeFetch({});
+        vi.mocked(readFile).mockRejectedValueOnce(new Error('no such file'));
+        await expect(run('qbt_sync_vpn_port')).rejects.toThrow('Could not read gluetun forwarded port: Error: no such file');
+        vi.mocked(readFile).mockResolvedValueOnce('none');
+        await expect(run('qbt_sync_vpn_port')).rejects.toThrow('Invalid port');
+        expect(calls).toEqual([]);
     });
 });
