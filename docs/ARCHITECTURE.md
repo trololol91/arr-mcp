@@ -30,7 +30,7 @@ src/
     sonarr.ts           23 Sonarr tools
     radarr.ts           21 Radarr tools
     qbittorrent.ts      4 qBittorrent tools
-    seerr.ts            17 Seerr tools + applyBlocklistFilter helper
+    seerr.ts            12 Seerr tools + applyBlocklistFilter helper
     anilist.ts          6 AniList tools + fetchAnilistUI helper
     tmdb.ts             3 TMDB tools (discover_page, discover_movie, discover_tv) + fetchTmdbDiscoverPage/applyCommonFilters helpers
 ui/
@@ -69,10 +69,10 @@ scripts/
 | Sonarr | 23 | 1 (interactive search) |
 | Radarr | 21 | 1 (interactive search) |
 | qBittorrent | 4 | — |
-| Seerr | 17 | — |
-| AniList | 6 | 4 (trending / popular / seasonal / search) |
-| TMDB | 3 | 12 (trending / trending today / trending movies / trending movies today / trending TV / trending TV today / popular movies / popular TV / upcoming / airing TV / top rated movies / top rated TV) |
-| **Total** | **74** | **18** → **92 served** |
+| Seerr | 12 | — |
+| AniList | 6 | 1 (trending / popular / seasonal / search) |
+| TMDB | 3 | 1 (trending / trending today / trending movies / trending movies today / trending TV / trending TV today / popular movies / popular TV / upcoming / airing TV / top rated movies / top rated TV) |
+| **Total** | **69** | **4** → **73 served** |
 
 Regular tools are registered via `server.registerTool()` and appear in `ALL_TOOLS`. UI app tools are registered via `registerAppTool()` from `@modelcontextprotocol/ext-apps/server` and render HTML iframes in Claude.ai chat. `TOOL_COUNT` in `server.ts` must equal `ALL_TOOLS.length + (number of registerAppTool calls)`.
 
@@ -132,7 +132,7 @@ answer 405. A session ID that an app kept from an earlier version is ignored.
 
 ## Key implementation notes
 
-**Seerr blocklist filtering** — Seerr's discover API does not apply `blocklistLanguage` / `blocklistRegion` server-side; the web UI filters client-side. `seerr_trending`, `seerr_popular_*`, `seerr_upcoming_movies`, and `seerr_discover_page` call `applyBlocklistFilter()` which fetches `/settings/main` and `/blocklist` in parallel and filters results by language, country, and individual tmdbId before returning. The TMDB discovery tools (`tmdb_*`) are a separate, TMDB-native discover path and are not currently run through this filter.
+**Seerr blocklist filtering** — Seerr's discover API does not apply `blocklistLanguage` / `blocklistRegion` server-side; the web UI filters client-side. `seerr_discover` calls `applyBlocklistFilter()` which fetches `/settings/main` and `/blocklist` in parallel and filters results by language, country, and individual tmdbId before returning. The TMDB discovery tools (`tmdb_*`) are a separate, TMDB-native discover path and are not currently run through this filter.
 
 **Release search filtering** — Sonarr and Radarr return blocklisted releases with `rejected: true`. All four release search paths filter these out before returning.
 
@@ -140,7 +140,7 @@ answer 405. A session ID that an app kept from an earlier version is ignored.
 
 **AniList cover images** — CSP for `https://s4.anilist.co` is declared on the content item in `registerAppResource` (not the resource listing config). Same pattern applies for TMDB images (`https://image.tmdb.org`) in the TMDB discovery UI.
 
-**TMDB discover filters** — `applyCommonFilters()`/`applyYearFilters()` in `tools/tmdb.ts` are shared across `tmdb_discover_movie`, `tmdb_discover_tv`, and the UI's `tmdb_discover_page` pagination helper — add a new filter there once, not per call site. Filters only take effect on `/discover`-backed types (`popular_movies`, `popular_tv`, `upcoming`, `airing_tv`); `trending*` and `top_rated_*` hit TMDB endpoints that don't accept discover-style query params, so those types stay in `noFilterDiscoverTypes` in `server.ts` and the UI filter bar is hidden for them.
+**TMDB discover filters** — `applyCommonFilters()`/`applyYearFilters()` in `tools/tmdb.ts` are shared across `tmdb_discover_movie`, `tmdb_discover_tv`, and the UI's `tmdb_discover_page` pagination helper — add a new filter there once, not per call site. Filters only take effect on `/discover`-backed types (`popular_movies`, `popular_tv`, `upcoming`, `airing_tv`); `trending*` and `top_rated_*` hit TMDB endpoints that don't accept discover-style query params, so those types have no `mediaType` in `TMDB_DISCOVER_CONFIGS`: `fetchTmdbDiscoverPage()` refuses filters for them, and the UI filter bar is hidden. A content rating (`certification`) is refused for the TV types, because TMDB has it for movies only.
 
 **Sonarr/Radarr tags** — `sonarr_add_series` and `radarr_add_movie` require tags, by label. An unknown label is refused with
 the list of existing ones; nothing is added.

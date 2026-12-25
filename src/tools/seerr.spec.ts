@@ -23,32 +23,31 @@ const page = {
 
 describe('discovery', () => {
     it.each([
-        ['seerr_trending', '/discover/trending'],
-        ['seerr_popular_movies', '/discover/movies'],
-        ['seerr_upcoming_movies', '/discover/movies/upcoming'],
-        ['seerr_popular_tv', '/discover/tv']
-    ])('%s leaves out everything on the Seerr blocklist', async (tool, path) => {
+        ['trending', '/discover/trending'],
+        ['popular_movies', '/discover/movies'],
+        ['upcoming', '/discover/movies/upcoming'],
+        ['popular_tv', '/discover/tv']
+    ])('%s leaves out everything on the Seerr blocklist, and nothing else', async (type, path) => {
         fakeFetch({
             [`GET /api/v1${path}?page=1`]: page,
             'GET /api/v1/settings/main': {blocklistLanguage: 'xx, zz', blocklistRegion: 'YY'},
             'GET /api/v1/blocklist': {results: [{tmdbId: 2}]}
         });
-        const {results} = await run(tool) as {results: {id: number}[]};
-        expect(results.map((r) => r.id)).toEqual([1, 5]);
+        const [kept, , , , keptToo] = page.results;
+        await expect(run('seerr_discover', {type})).resolves
+            .toEqual({page: 1, totalPages: 3, results: [kept, keptToo]});
     });
 
-    it('trims a page for the UI', async () => {
-        fakeFetch({...open, 'GET /api/v1/discover/tv?page=2': {...page, results: [page.results[0], page.results[4]]}});
-        await expect(run('seerr_discover_page', {type: 'popular_tv', page: 2})).resolves.toEqual({
-            type: 'popular_tv',
-            page: 1,
-            totalPages: 3,
-            items: [
-                {mid: 1, mt: 'm', ti: 'Kept', yr: 2020, po: 'https://image.tmdb.org/t/p/w342/p.jpg', ov: 'o'.repeat(150), st: 5},
-                {mid: 5, mt: 't', ti: 'Kept too', yr: 2021, po: null, ov: null, st: null}
-            ]
-        });
-        await expect(run('seerr_discover_page', {type: 'x', page: 1})).rejects.toThrow('Unknown discover type: x');
+    it('gives the asked page, and refuses an unknown type before any request', async () => {
+        const calls = fakeFetch({...open, 'GET /api/v1/discover/tv?page=2': {...page, page: 2, results: []}});
+        await expect(run('seerr_discover', {type: 'popular_tv', page: 2}))
+            .resolves.toEqual({page: 2, totalPages: 3, results: []});
+        calls.length = 0;
+        for (const type of ['x', 'constructor', undefined]) {
+            await expect(run('seerr_discover', {type}))
+                .rejects.toThrow('Valid: trending, popular_movies, popular_tv, upcoming');
+        }
+        expect(calls).toEqual([]);
     });
 });
 
@@ -84,11 +83,12 @@ describe('details', () => {
 
 describe('mediaType', () => {
     it.each([
-        'seerr_get_overview', 'seerr_get_ratings', 'seerr_request_by_tmdb'
+        'seerr_get_overview', 'seerr_get_ratings', 'seerr_request_by_tmdb', 'seerr_recommendations'
     ])('%s refuses anything but movie and tv before any request', async (tool) => {
         const calls = fakeFetch({
             'GET /api/v1/tv/603': {externalIds: {tvdbId: 70}},
             'GET /api/v1/tv/603/ratings': {},
+            'GET /api/v1/tv/603/recommendations': {},
             'POST /api/v1/request': {id: 1}
         });
         for (const mediaType of ['Movie', 'TV', 'show', '', undefined]) {

@@ -1,6 +1,6 @@
 import {SeerrError, serrGet, serrPost} from '../services/seerr.js';
 import {text} from './args.js';
-import type {DiscoverPage, ToolModule} from './types.js';
+import type {ToolModule} from './types.js';
 
 /** TMDB numbers movies and shows separately, so a guess here would pick the wrong title. */
 const isMovie = (mediaType: unknown): boolean => {
@@ -9,6 +9,13 @@ const isMovie = (mediaType: unknown): boolean => {
     }
     return mediaType === 'movie';
 };
+
+const DISCOVER_PATHS = new Map<unknown, string>([
+    ['trending', '/discover/trending'],
+    ['popular_movies', '/discover/movies'],
+    ['popular_tv', '/discover/tv'],
+    ['upcoming', '/discover/movies/upcoming']
+]);
 
 export const serrTools: ToolModule[] = [
     {
@@ -106,86 +113,42 @@ export const serrTools: ToolModule[] = [
         handle: async (args) => serrPost(`/request/${text(args.requestId)}/decline`, {})
     },
     {
-        name: 'seerr_trending',
-        description: 'Get trending movies and TV shows right now.',
+        name: 'seerr_discover',
+        description: 'List what is trending, popular or coming soon, without the titles on the Seerr blocklist. '
+            + 'type: trending (movies and TV shows), popular_movies, popular_tv, upcoming (movies releasing soon).',
         inputSchema: {
             type: 'object',
             properties: {
-                page: {type: 'number', description: 'Page number (default 1)'}
-            }
-        },
-        handle: async (args) => {
-            const raw = await serrGet(`/discover/trending?page=${(args.page as number | undefined) ?? 1}`) as DiscoverRaw;
-            return {...raw, results: await applyBlocklistFilter(raw.results)};
-        }
-    },
-    {
-        name: 'seerr_popular_movies',
-        description: 'Get popular movies.',
-        inputSchema: {
-            type: 'object',
-            properties: {
-                page: {type: 'number', description: 'Page number (default 1)'}
-            }
-        },
-        handle: async (args) => {
-            const raw = await serrGet(`/discover/movies?page=${(args.page as number | undefined) ?? 1}`) as DiscoverRaw;
-            return {...raw, results: await applyBlocklistFilter(raw.results)};
-        }
-    },
-    {
-        name: 'seerr_upcoming_movies',
-        description: 'Get upcoming movies releasing soon.',
-        inputSchema: {
-            type: 'object',
-            properties: {
-                page: {type: 'number', description: 'Page number (default 1)'}
-            }
-        },
-        handle: async (args) => {
-            const raw = await serrGet(`/discover/movies/upcoming?page=${(args.page as number | undefined) ?? 1}`) as DiscoverRaw;
-            return {...raw, results: await applyBlocklistFilter(raw.results)};
-        }
-    },
-    {
-        name: 'seerr_popular_tv',
-        description: 'Get popular TV shows.',
-        inputSchema: {
-            type: 'object',
-            properties: {
-                page: {type: 'number', description: 'Page number (default 1)'}
-            }
-        },
-        handle: async (args) => {
-            const raw = await serrGet(`/discover/tv?page=${(args.page as number | undefined) ?? 1}`) as DiscoverRaw;
-            return {...raw, results: await applyBlocklistFilter(raw.results)};
-        }
-    },
-    {
-        name: 'seerr_movie_recommendations',
-        description: 'Get movie recommendations based on a specific movie.',
-        inputSchema: {
-            type: 'object',
-            properties: {
-                tmdbId: {type: 'number', description: 'TMDB id of the movie to base recommendations on'},
+                type: {type: 'string', description: 'trending, popular_movies, popular_tv, or upcoming'},
                 page: {type: 'number', description: 'Page number (default 1)'}
             },
-            required: ['tmdbId']
+            required: ['type']
         },
-        handle: async (args) => serrGet(`/movie/${text(args.tmdbId)}/recommendations?page=${(args.page as number | undefined) ?? 1}`)
+        handle: async (args) => {
+            const path = DISCOVER_PATHS.get(args.type);
+            if (!path) {
+                throw new Error(`Unknown type: ${JSON.stringify(args.type)}. Valid: ${[...DISCOVER_PATHS.keys()].join(', ')}`);
+            }
+            const raw = await serrGet(`${path}?page=${(args.page as number | undefined) ?? 1}`) as DiscoverRaw;
+            return {...raw, results: await applyBlocklistFilter(raw.results)};
+        }
     },
     {
-        name: 'seerr_tv_recommendations',
-        description: 'Get TV show recommendations based on a specific show.',
+        name: 'seerr_recommendations',
+        description: 'Get recommendations based on a specific movie or TV show.',
         inputSchema: {
             type: 'object',
             properties: {
-                tmdbId: {type: 'number', description: 'TMDB id of the TV show to base recommendations on (id field from seerr_search)'},
+                tmdbId: {type: 'number', description: 'TMDB id of the movie or TV show to base recommendations on (id field from seerr_search)'},
+                mediaType: {type: 'string', description: 'What the id belongs to: movie or tv'},
                 page: {type: 'number', description: 'Page number (default 1)'}
             },
-            required: ['tmdbId']
+            required: ['tmdbId', 'mediaType']
         },
-        handle: async (args) => serrGet(`/tv/${text(args.tmdbId)}/recommendations?page=${(args.page as number | undefined) ?? 1}`)
+        handle: async (args) => {
+            const kind = isMovie(args.mediaType) ? 'movie' : 'tv';
+            return serrGet(`/${kind}/${text(args.tmdbId)}/recommendations?page=${(args.page as number | undefined) ?? 1}`);
+        }
     },
     {
         name: 'seerr_get_overview',
@@ -275,35 +238,8 @@ export const serrTools: ToolModule[] = [
             }
             throw new Error(`"${args.title as string}" not found in Seerr`);
         }
-    },
-    {
-        name: 'seerr_discover_page',
-        description: 'Fetch a page of discover results for the Seerr discovery UI — used for pagination. type: trending, popular_movies, popular_tv, upcoming.',
-        inputSchema: {
-            type: 'object',
-            properties: {
-                type: {type: 'string', description: 'trending, popular_movies, popular_tv, or upcoming'},
-                page: {type: 'number', description: 'Page number'}
-            },
-            required: ['type', 'page']
-        },
-        handle: async (args) => {
-            const paths: Record<string, string> = {
-                trending: '/discover/trending',
-                popular_movies: '/discover/movies',
-                popular_tv: '/discover/tv',
-                upcoming: '/discover/movies/upcoming'
-            };
-            const path = paths[args.type as string];
-            if (!path) throw new Error(`Unknown discover type: ${args.type as string}`);
-            const raw = await serrGet(`${path}?page=${args.page as number}`) as DiscoverRaw;
-            const filtered = await applyBlocklistFilter(raw.results);
-            return trimDiscoverPage({...raw, results: filtered}, args.type as string);
-        }
     }
 ];
-
-const TMDB_IMG = 'https://image.tmdb.org/t/p/w342';
 
 interface DiscoverRaw {page: number; totalPages: number; results: Record<string, unknown>[]}
 
@@ -327,18 +263,3 @@ export const applyBlocklistFilter = async (
         return true;
     });
 };
-
-export const trimDiscoverPage = (raw: DiscoverRaw, type: string): DiscoverPage => ({
-    type,
-    page: raw.page,
-    totalPages: raw.totalPages,
-    items: raw.results.slice(0, 10).map((r) => ({
-        mid: r.id,
-        mt: r.mediaType === 'movie' ? 'm' : 't',
-        ti: r.title ?? r.name,
-        yr: new Date((r.releaseDate ?? r.firstAirDate ?? '1970') as string).getFullYear(),
-        po: r.posterPath ? `${TMDB_IMG}${r.posterPath as string}` : null,
-        ov: r.overview ? (r.overview as string).slice(0, 150) : null,
-        st: (r.mediaInfo as Record<string, unknown> | null)?.status ?? null
-    }))
-});
