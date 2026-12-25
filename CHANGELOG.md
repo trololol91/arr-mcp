@@ -9,7 +9,8 @@ renames that heading to the version and starts a new one. Put what someone must 
 ### Upgrade notes
 
 The tools that open a TMDB or AniList page have new names (#7). If your app doesn't show them, refresh the connector or
-add it again. Permissions that you gave to the old tools have to be given again.
+add it again. Permissions that you gave to the old tools have to be given again, and saved prompts that name an old
+tool have to be changed.
 
 ### Changes
 
@@ -18,6 +19,8 @@ add it again. Permissions that you gave to the old tools have to be given again.
   is `anilist_discover_ui` with the type `search`, and so on (#7).
 - These two tools, `tmdb_discover_page` and `anilist_ui_page` refuse a filter that the chosen list can't use, such as a
   genre for `trending` or a content rating for TV. Before, some of them ignored it (#7).
+- `tmdb_discover_tv` has no `certification` and `certification_country` any more: TMDB has them for movies only, so the
+  answer only looked filtered (#7).
 - A tool refuses an argument that it doesn't have, and names it. Before, a misspelled argument was ignored and the tool
   ran with its defaults, which for some tools means deleting files (#35).
 - The login page also says where the login goes when that is not a website: it shows the whole address that opens the app.

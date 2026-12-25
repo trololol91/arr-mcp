@@ -81,7 +81,7 @@ describe('anilist_ui_page', () => {
 
     it('refuses a search without a query and an unknown type', async () => {
         await expect(run('anilist_ui_page', {type: 'search', page: 1})).rejects.toThrow('query is required');
-        await expect(run('anilist_ui_page', {type: 'x', page: 1})).rejects.toThrow('Unknown AniList UI type: x');
+        await expect(run('anilist_ui_page', {type: 'x', page: 1, query: 'x'})).rejects.toThrow('Unknown AniList UI type: x');
     });
 });
 

@@ -265,10 +265,14 @@ const commonFilterSchemaProps = {
     original_language: {type: 'string', description: 'ISO 639-1 code, e.g. ja, ko, en'},
     runtime_gte: {type: 'number', description: 'Minimum runtime in minutes'},
     runtime_lte: {type: 'number', description: 'Maximum runtime in minutes'},
-    certification: {type: 'string', description: 'Content rating, e.g. "PG-13", "R", "TV-MA" — requires certification_country\'s rating system'},
-    certification_country: {type: 'string', description: 'ISO 3166-1 country code whose certification system to use (default "US")'},
     watch_providers: {type: 'array', items: {type: 'string'}, description: 'Streaming service names to filter by, e.g. ["Netflix", "Max"]'},
     watch_region: {type: 'string', description: 'ISO 3166-1 country code for watch provider availability (default "US")'}
+} as const;
+
+/** TMDB has content ratings for movies only. */
+const certificationSchemaProps = {
+    certification: {type: 'string', description: 'Content rating, movies only, e.g. "PG-13", "R" — requires certification_country\'s rating system'},
+    certification_country: {type: 'string', description: 'ISO 3166-1 country code whose certification system to use, movies only (default "US")'}
 } as const;
 
 export const tmdbTools: ToolModule[] = [
@@ -281,6 +285,7 @@ export const tmdbTools: ToolModule[] = [
                 type: {type: 'string', description: 'trending, trending_day, trending_movies, trending_movies_day, trending_tv, trending_tv_day, popular_movies, popular_tv, upcoming, airing_tv, top_rated_movies, or top_rated_tv'},
                 page: {type: 'number', description: 'Page number'},
                 ...commonFilterSchemaProps,
+                ...certificationSchemaProps,
                 sort_by: {type: 'string', description: 'Sort order'},
                 year: {type: 'number', description: 'Exact release year'},
                 year_gte: {type: 'number', description: 'Release year ≥ this'},
@@ -301,6 +306,7 @@ export const tmdbTools: ToolModule[] = [
                 year_gte: {type: 'number', description: 'Release year ≥ this value'},
                 year_lte: {type: 'number', description: 'Release year ≤ this value'},
                 ...commonFilterSchemaProps,
+                ...certificationSchemaProps,
                 sort_by: {type: 'string', description: 'popularity.desc (default), popularity.asc, vote_average.desc, vote_average.asc, primary_release_date.desc, primary_release_date.asc, revenue.desc'},
                 page: {type: 'number', description: 'Page number (default 1)'}
             }
@@ -315,7 +321,7 @@ export const tmdbTools: ToolModule[] = [
     },
     {
         name: 'tmdb_discover_tv',
-        description: 'Discover TV shows from TMDB with rich filtering — year, genre, rating, language, runtime, certification, watch provider, sort. Returns metadata only; use seerr_* tools to check availability or submit a request.',
+        description: 'Discover TV shows from TMDB with rich filtering — year, genre, rating, language, runtime, watch provider, sort. Returns metadata only; use seerr_* tools to check availability or submit a request.',
         inputSchema: {
             type: 'object',
             properties: {

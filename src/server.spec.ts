@@ -91,6 +91,24 @@ describe('UI tools', () => {
         expect(calls).toEqual([]);
     });
 
+    it('offers a content rating for movies only', async () => {
+        const {tools} = await client.listTools();
+        const ratings = tools.flatMap((t) => Object.entries(t.inputSchema.properties ?? {})
+            .filter(([name]) => name === 'certification')
+            .map(([, prop]) => [t.name, (prop as {description: string}).description] as const));
+        expect(ratings.map(([name]) => name).sort())
+            .toEqual(['tmdb_discover_movie', 'tmdb_discover_page', 'tmdb_discover_ui']);
+        for (const [, description] of ratings) {
+            expect(description).toContain('movies only');
+            expect(description).not.toContain('TV-');
+        }
+        const calls = fakeFetch({});
+        const {text, isError} = await call('tmdb_discover_tv', {certification: 'TV-MA'});
+        expect(isError).toBe(true);
+        expect(text).toContain('"certification"');
+        expect(calls).toEqual([]);
+    });
+
     it('AniList pages work', async () => {
         fakeFetch({'POST /': {data: {Page: {pageInfo: {hasNextPage: false}, media: [{id: 1, title: {romaji: 'R'}}]}}}});
         const {text} = await call('anilist_discover_ui', {type: 'search', query: 'x'});

@@ -11,7 +11,7 @@ A remote MCP server for managing your arr stack via Claude.ai on mobile. Ask Cla
 | **qBittorrent** | 4 | list torrents, delete torrent, add via magnet, sync VPN port |
 | **Seerr** | 17 | search, request movie/TV, approve/decline, recommendations, ratings |
 | **AniList** | 6 + 1 UI | trending anime, popular, current season, search with recommendations, **anime browser UI** with cover art and one-click Seerr request |
-| **TMDB** | 3 + 1 UI | rich discover filtering (year, genre AND/OR, rating range, language, runtime, certification, watch provider, sort) for movies/TV, **discovery card UI** (trending/popular/upcoming/airing/top rated) |
+| **TMDB** | 3 + 1 UI | rich discover filtering (year, genre AND/OR, rating range, language, runtime, watch provider, sort, and certification for movies) for movies/TV, **discovery card UI** (trending/popular/upcoming/airing/top rated) |
 
 ### Interactive UI tools
 

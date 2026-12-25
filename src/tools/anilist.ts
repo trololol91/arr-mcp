@@ -123,6 +123,7 @@ export const fetchAnilistUI = async (
     type: string,
     opts: {page?: number; season?: string; year?: number; query?: string; sort?: string}
 ): Promise<{hasNextPage: boolean; media: AnilistMedia[]}> => {
+    if (!ANILIST_PAGE_TYPES.includes(type)) throw new Error(`Unknown AniList UI type: ${type}`);
     for (const [name, only] of Object.entries(OPTION_TYPES)) {
         if (type !== only && opts[name as keyof typeof OPTION_TYPES] !== undefined) {
             throw new Error(`${name} works only with type "${only}", not "${type}"`);
@@ -146,15 +147,13 @@ export const fetchAnilistUI = async (
             }) as PageResponse;
             break;
         }
-        case 'search': {
+        default: {   // search
             if (!opts.query) throw new Error('query is required for type=search');
             data = await anilistQuery(SEARCH_SIMPLE_QUERY, {
                 search: opts.query, page, perPage: 10, sort
             }) as PageResponse;
             break;
         }
-        default:
-            throw new Error(`Unknown AniList UI type: ${type}`);
     }
 
     return {hasNextPage: data.Page.pageInfo.hasNextPage, media: data.Page.media.map(formatMedia)};
