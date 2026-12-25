@@ -27,8 +27,9 @@ src/
   tools/
     types.ts            ToolModule interface
     args.ts             text(): an id as text, refuses a missing one
-    sonarr.ts           23 Sonarr tools
-    radarr.ts           21 Radarr tools
+    arr-list.ts         arrListTool: sonarr_list and radarr_list
+    sonarr.ts           17 Sonarr tools
+    radarr.ts           15 Radarr tools
     qbittorrent.ts      4 qBittorrent tools
     seerr.ts            10 Seerr tools + applyBlocklistFilter helper
     anilist.ts          4 AniList tools + fetchAnilistUI helper
@@ -66,13 +67,13 @@ scripts/
 
 | Service | Regular tools | UI app tools |
 |---|---|---|
-| Sonarr | 23 | 1 (interactive search) |
-| Radarr | 21 | 1 (interactive search) |
+| Sonarr | 17 | 1 (interactive search) |
+| Radarr | 15 | 1 (interactive search) |
 | qBittorrent | 4 | — |
 | Seerr | 10 | — |
 | AniList | 4 | 1 (trending / popular / seasonal / search) |
 | TMDB | 3 | 1 (trending / trending today / trending movies / trending movies today / trending TV / trending TV today / popular movies / popular TV / upcoming / airing TV / top rated movies / top rated TV) |
-| **Total** | **65** | **4** → **69 served** |
+| **Total** | **53** | **4** → **57 served** |
 
 Regular tools are registered via `server.registerTool()` and appear in `ALL_TOOLS`. UI app tools are registered via `registerAppTool()` from `@modelcontextprotocol/ext-apps/server` and render HTML iframes in Claude.ai chat. `TOOL_COUNT` in `server.ts` must equal `ALL_TOOLS.length + (number of registerAppTool calls)`.
 

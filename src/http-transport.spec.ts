@@ -488,13 +488,13 @@ describe('/mcp', () => {
         expect(await first.text()).toContain('"name":"arr-mcp"');
         const res = await mcp(list, {token});
         expect(res.status).toBe(200);
-        expect(await res.text()).toContain('sonarr_get_queue');
+        expect(await res.text()).toContain('sonarr_list');
     });
 
     it('still answers an app that kept a session from an earlier version', async () => {
         const res = await mcp(list, {token, session: 'made-up-session'});
         expect(res.status).toBe(200);
-        expect(await res.text()).toContain('sonarr_get_queue');
+        expect(await res.text()).toContain('sonarr_list');
     });
 
     it('gives apps that work at the same moment only their own answers', async () => {
@@ -520,8 +520,8 @@ describe('/mcp', () => {
         const [one, two] = await Promise.all([connect(), connect()]);
         for (let i = 0; i < 5; i++) {
             const answers = await Promise.all([
-                one.callTool({name: 'sonarr_get_health', arguments: {}}, undefined, {timeout: 2000}),
-                two.callTool({name: 'radarr_get_health', arguments: {}}, undefined, {timeout: 2000})
+                one.callTool({name: 'sonarr_list', arguments: {type: 'health'}}, undefined, {timeout: 2000}),
+                two.callTool({name: 'radarr_list', arguments: {type: 'health'}}, undefined, {timeout: 2000})
             ]);
             expect(answers.map((a) => /from \w+/.exec(JSON.stringify(a))?.[0])).toEqual(['from sonarr', 'from radarr']);
         }

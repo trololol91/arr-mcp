@@ -1,5 +1,6 @@
 import {sonarrGet, sonarrPost, sonarrPut, sonarrDelete} from '../services/sonarr.js';
 import {text} from './args.js';
+import {arrListTool} from './arr-list.js';
 import type {ToolModule} from './types.js';
 
 const MONITOR_PRESETS = ['all', 'future', 'missing', 'existing', 'first', 'latest', 'none'];
@@ -77,12 +78,6 @@ export const sonarrTools: ToolModule[] = [
         handle: async (args) => sonarrPost(`/history/failed/${text(args.historyId)}`, {})
     },
     {
-        name: 'sonarr_get_release_profiles',
-        description: 'List all release profiles including currently blocked release groups.',
-        inputSchema: {type: 'object', properties: {}},
-        handle: async () => sonarrGet('/releaseprofile')
-    },
-    {
         name: 'sonarr_add_release_profile',
         description: 'Add a release profile to block a release group or term from being grabbed by Sonarr.',
         inputSchema: {
@@ -105,56 +100,14 @@ export const sonarrTools: ToolModule[] = [
         description: 'Delete a release profile (unblock a previously blocked release group).',
         inputSchema: {
             type: 'object',
-            properties: {profileId: {type: 'number', description: 'Profile id from sonarr_get_release_profiles'}},
+            properties: {profileId: {type: 'number', description: 'Profile id from sonarr_list (type release_profiles)'}},
             required: ['profileId']
         },
         handle: async (args) => sonarrDelete(`/releaseprofile/${text(args.profileId)}`)
     },
-    {
-        name: 'sonarr_get_queue',
-        description: 'Show what is currently downloading or pending in Sonarr.',
-        inputSchema: {type: 'object', properties: {}},
-        handle: async () => sonarrGet('/queue?pageSize=50')
-    },
-    {
-        name: 'sonarr_get_calendar',
-        description: 'Show upcoming episode air dates for the next 7 days.',
-        inputSchema: {
-            type: 'object',
-            properties: {
-                days: {type: 'number', description: 'Number of days ahead to look (default 7)'}
-            }
-        },
-        handle: async (args) => {
-            const start = new Date().toISOString();
-            const days = (args.days as number | undefined) ?? 7;
-            const end = new Date(Date.now() + days * 86400000).toISOString();
-            return sonarrGet(`/calendar?start=${start}&end=${end}`);
-        }
-    },
-    {
-        name: 'sonarr_get_missing',
-        description: 'List monitored episodes that have not been downloaded yet.',
-        inputSchema: {
-            type: 'object',
-            properties: {
-                pageSize: {type: 'number', description: 'Number of results (default 20)'}
-            }
-        },
-        handle: async (args) => sonarrGet(`/wanted/missing?pageSize=${(args.pageSize as number | undefined) ?? 20}&sortKey=airDateUtc&sortDir=desc`)
-    },
-    {
-        name: 'sonarr_get_health',
-        description: 'Get Sonarr system health warnings and errors.',
-        inputSchema: {type: 'object', properties: {}},
-        handle: async () => sonarrGet('/health')
-    },
-    {
-        name: 'sonarr_get_disk_space',
-        description: 'Get available disk space on Sonarr root folders.',
-        inputSchema: {type: 'object', properties: {}},
-        handle: async () => sonarrGet('/diskspace')
-    },
+    arrListTool({
+        prefix: 'sonarr', name: 'Sonarr', get: sonarrGet, items: 'episodes', calendarDays: 7, missingSortKey: 'airDateUtc'
+    }),
     {
         name: 'sonarr_refresh_series',
         description: 'Force Sonarr to refresh metadata and rescan files for a series.',
@@ -184,7 +137,7 @@ export const sonarrTools: ToolModule[] = [
     },
     {
         name: 'sonarr_update_series',
-        description: 'Update settings on an existing Sonarr series. Only provided fields are changed. Use sonarr_get_tags to resolve tag names.',
+        description: 'Update settings on an existing Sonarr series. Only provided fields are changed. Use sonarr_list (type tags) to resolve tag names.',
         inputSchema: {
             type: 'object',
             properties: {
@@ -218,14 +171,8 @@ export const sonarrTools: ToolModule[] = [
         }
     },
     {
-        name: 'sonarr_get_tags',
-        description: 'List all tags configured in Sonarr.',
-        inputSchema: {type: 'object', properties: {}},
-        handle: async () => sonarrGet('/tag')
-    },
-    {
         name: 'sonarr_add_series',
-        description: 'Add a new TV series to Sonarr. Always call sonarr_get_tags first and ask the user which tag to apply before adding. Supports monitor presets (all/future/missing/existing/first/latest/none) or a specific list of season numbers to monitor.',
+        description: 'Add a new TV series to Sonarr. Always call sonarr_list (type tags) first and ask the user which tag to apply before adding. Supports monitor presets (all/future/missing/existing/first/latest/none) or a specific list of season numbers to monitor.',
         inputSchema: {
             type: 'object',
             properties: {
@@ -374,7 +321,7 @@ export const sonarrTools: ToolModule[] = [
         inputSchema: {
             type: 'object',
             properties: {
-                queueId: {type: 'number', description: 'Queue item id from sonarr_get_queue (id field)'},
+                queueId: {type: 'number', description: 'Queue item id from sonarr_list (type queue, id field)'},
                 blocklist: {type: 'boolean', description: 'Add to blocklist so this release is not grabbed again (default: false)'},
                 skipRedownload: {type: 'boolean', description: 'Do not search for a replacement after removing (default: false)'}
             },
