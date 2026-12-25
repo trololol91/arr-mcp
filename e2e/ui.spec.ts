@@ -36,7 +36,7 @@ for (const [size, viewport] of Object.entries(sizes)) test.describe(size, () => 
     }
 
     test('TMDB: look closer, request, filter and page', async ({page}) => {
-        const {ui, calls} = await openUi(page, client, 'tmdb_popular_movies_ui');
+        const {ui, calls} = await openUi(page, client, 'tmdb_discover_ui', {type: 'popular_movies'});
         const card = (title: string) => ui.locator('.card').filter({hasText: title});
         await expect(ui.locator('.card')).toHaveCount(3);
         await expect(card('Movie 11')).toContainText('Available');
@@ -64,7 +64,7 @@ for (const [size, viewport] of Object.entries(sizes)) test.describe(size, () => 
     });
 
     test('AniList: look closer, request, page and sort', async ({page}) => {
-        const {ui, calls} = await openUi(page, client, 'anilist_trending_ui');
+        const {ui, calls} = await openUi(page, client, 'anilist_discover_ui', {type: 'trending'});
         const titles = ui.locator('.card .title');
         const card = ui.locator('.card').filter({hasText: 'Anime 7'});
         await expect(titles).toHaveText(['Anime 3', 'Anime 7']);   // the server's order, not by score
@@ -86,8 +86,8 @@ for (const [size, viewport] of Object.entries(sizes)) test.describe(size, () => 
     for (const [name, args, first] of [
         ['sonarr_interactive_search_ui', {episodeId: 1}, 'Grab'],
         ['radarr_interactive_search_ui', {movieId: 1}, 'Grab'],
-        ['tmdb_popular_movies_ui', {}, 'Request'],
-        ['anilist_trending_ui', {}, 'Request']
+        ['tmdb_discover_ui', {type: 'popular_movies'}, 'Request'],
+        ['anilist_discover_ui', {type: 'trending'}, 'Request']
     ] as const) {
         test(`${name}: no button needs scrolling sideways`, async ({page}) => {
             // A known bug. This turns red once it is fixed: remove the line then.

@@ -12,8 +12,8 @@ import {sonarrTools} from './tools/sonarr.js';
 import {radarrTools} from './tools/radarr.js';
 import {qbtTools} from './tools/qbittorrent.js';
 import {serrTools} from './tools/seerr.js';
-import {anilistTools, fetchAnilistUI, trimAnilistItem} from './tools/anilist.js';
-import {tmdbTools, fetchTmdbDiscoverPage} from './tools/tmdb.js';
+import {ANILIST_PAGE_TYPES, anilistTools, fetchAnilistUI, trimAnilistItem} from './tools/anilist.js';
+import {TMDB_PAGE_TYPES, tmdbTools, fetchTmdbDiscoverPage} from './tools/tmdb.js';
 import type {DiscoverFilters} from './tools/tmdb.js';
 import type {ToolInputSchema, ToolModule} from './tools/types.js';
 
@@ -28,8 +28,8 @@ export const ALL_TOOLS: ToolModule[] = [
 
 const {version} = createRequire(import.meta.url)('../package.json') as {version: string};
 
-// +2 release browsers, +12 tmdb discover, +4 anilist
-export const TOOL_COUNT = ALL_TOOLS.length + 18;
+// +2 release browsers, +1 tmdb discover, +1 anilist
+export const TOOL_COUNT = ALL_TOOLS.length + 4;
 
 // Strict: an argument that a tool doesn't have is refused. Dropping it would run the tool with its
 // defaults, and for some tools the default deletes files.
@@ -99,7 +99,6 @@ export const createMcpServer = (): McpServer => {
     }
 
     const pages = uiPages();
-    const trimAnilist = trimAnilistItem;
 
     registerAppTool(server, 'sonarr_interactive_search_ui', {
         title: 'Sonarr Release Browser',
@@ -159,23 +158,6 @@ export const createMcpServer = (): McpServer => {
         })
     );
 
-    const discoverTitles: Record<string, string> = {
-        trending: 'Trending This Week',
-        trending_day: 'Trending Today',
-        trending_movies: 'Trending Movies This Week',
-        trending_movies_day: 'Trending Movies Today',
-        trending_tv: 'Trending TV This Week',
-        trending_tv_day: 'Trending TV Today',
-        popular_movies: 'Popular Movies',
-        popular_tv: 'Popular TV',
-        upcoming: 'Upcoming Movies',
-        airing_tv: 'Currently Airing TV',
-        top_rated_movies: 'Top Rated Movies',
-        top_rated_tv: 'Top Rated TV'
-    };
-
-    const noFilterDiscoverTypes = new Set(['trending', 'trending_day', 'trending_movies', 'trending_movies_day', 'trending_tv', 'trending_tv_day', 'top_rated_movies', 'top_rated_tv']);
-
     const filterSchema = {
         genres: z.array(z.string()).optional().describe('Genre names to include, e.g. ["Action"]'),
         exclude_genres: z.array(z.string()).optional().describe('Genre names to exclude, e.g. ["Animation"]'),
@@ -192,61 +174,49 @@ export const createMcpServer = (): McpServer => {
         year_lte: z.number().optional().describe('Release year ≤ this'),
         runtime_gte: z.number().optional().describe('Minimum runtime in minutes'),
         runtime_lte: z.number().optional().describe('Maximum runtime in minutes'),
-        certification: z.string().optional().describe('Content rating, e.g. "PG-13", "R"'),
-        certification_country: z.string().optional().describe('Country whose certification system to use (default "US")'),
+        certification: z.string().optional().describe('Content rating, movies only, e.g. "PG-13", "R"'),
+        certification_country: z.string().optional().describe('Country whose certification system to use, movies only (default "US")'),
         watch_providers: z.array(z.string()).optional().describe('Streaming service names to filter by, e.g. ["Netflix", "Max"]'),
         watch_region: z.string().optional().describe('Country code for watch provider availability (default "US")')
     };
 
-    for (const [type, title] of Object.entries(discoverTitles)) {
-        const schema = noFilterDiscoverTypes.has(type)
-            ? {page: z.number().optional().describe('Page number (default 1)')}
-            : {page: z.number().optional().describe('Page number (default 1)'), ...filterSchema};
-        registerAppTool(server, `tmdb_${type}_ui`, {
-            title: `TMDB ${title}`,
-            description: `Browse ${title} — click Request to add to your library.`,
-            inputSchema: z.strictObject(schema),
-            _meta: {ui: {resourceUri: 'ui://arr-mcp/tmdb-discover.html'}}
-        }, async (args: Record<string, unknown>) => {
-            const {page, ...filters} = args as {page?: number} & DiscoverFilters;
-            const data = await fetchTmdbDiscoverPage(type, page ?? 1, filters);
-            return {content: [{type: 'text' as const, text: JSON.stringify(data)}]};
-        });
-    }
+    registerAppTool(server, 'tmdb_discover_ui', {
+        title: 'TMDB Discovery',
+        description: 'Browse a list of movies or TV shows from TMDB as poster cards — click Request to add to your library. '
+            + 'Types for movies and TV: trending (this week), trending_day (today). '
+            + 'Movies: trending_movies (this week), trending_movies_day (today), popular_movies, upcoming, top_rated_movies. '
+            + 'TV: trending_tv (this week), trending_tv_day (today), popular_tv, airing_tv (currently airing), top_rated_tv. '
+            + 'Filters and sort_by work only with popular_movies, popular_tv, upcoming and airing_tv; other types refuse them. '
+            + 'Content ratings (certification) are for movies only.',
+        inputSchema: z.strictObject({
+            type: z.enum(TMDB_PAGE_TYPES).describe('The list to show'),
+            page: z.number().optional().describe('Page number (default 1)'),
+            ...filterSchema
+        }),
+        _meta: {ui: {resourceUri: 'ui://arr-mcp/tmdb-discover.html'}}
+    }, async ({type, page, ...filters}) => {
+        const data = await fetchTmdbDiscoverPage(type, page ?? 1, filters as DiscoverFilters);
+        return {content: [{type: 'text', text: JSON.stringify(data)}]};
+    });
 
-    const anilistTypes: Record<string, {
-        title: string;
-        desc: string;
-        schema: Record<string, z.ZodTypeAny>;
-    }> = {
-        trending: {title: 'AniList Trending',  desc: 'Browse trending anime',          schema: {page: z.number().optional()}},
-        popular: {title: 'AniList Popular',   desc: 'Browse all-time popular anime',  schema: {page: z.number().optional()}},
-        seasonal: {title: 'AniList Seasonal',  desc: 'Browse current season anime',    schema: {page: z.number().optional(), season: z.string().optional().describe('WINTER/SPRING/SUMMER/FALL'), year: z.number().optional()}},
-        search: {title: 'AniList Search',    desc: 'Search anime on AniList',        schema: {query: z.string().describe('Anime title')}}
-    };
-
-    for (const [type, cfg] of Object.entries(anilistTypes)) {
-        registerAppTool(server, `anilist_${type}_ui`, {
-            title: cfg.title,
-            description: `${cfg.desc} — click Request to add via Seerr.`,
-            inputSchema: z.strictObject(cfg.schema),
-            _meta: {ui: {resourceUri: 'ui://arr-mcp/anilist.html'}}
-        }, async (args) => {
-            const {hasNextPage, media} = await fetchAnilistUI(type, {
-                page: (args as {page?: number}).page ?? 1,
-                query: (args as {query?: string}).query,
-                season: (args as {season?: string}).season,
-                year: (args as {year?: number}).year
-            });
-            const payload = {
-                type,
-                page: (args as {page?: number}).page ?? 1,
-                hasNextPage,
-                items: media.map(trimAnilist)
-            };
-            return {content: [{type: 'text', text: JSON.stringify(payload)}]};
-        });
-    }
+    registerAppTool(server, 'anilist_discover_ui', {
+        title: 'AniList Browser',
+        description: 'Browse anime from AniList as cards with cover art — click Request to add via Seerr. '
+            + 'Types: trending, popular (all time), seasonal (the current season, or the given season and year), '
+            + 'search (by title, needs query).',
+        inputSchema: z.strictObject({
+            type: z.enum(ANILIST_PAGE_TYPES).describe('The list to show'),
+            page: z.number().optional().describe('Page number (default 1)'),
+            query: z.string().optional().describe('Anime title, only for type=search and required there'),
+            season: z.string().optional().describe('WINTER/SPRING/SUMMER/FALL, only for type=seasonal'),
+            year: z.number().optional().describe('Year, only for type=seasonal')
+        }),
+        _meta: {ui: {resourceUri: 'ui://arr-mcp/anilist.html'}}
+    }, async ({type, page = 1, ...options}) => {
+        const {hasNextPage, media} = await fetchAnilistUI(type, {page, ...options});
+        const payload = {type, page, hasNextPage, items: media.map(trimAnilistItem)};
+        return {content: [{type: 'text', text: JSON.stringify(payload)}]};
+    });
 
     registerAppResource(server, 'AniList Browser', 'ui://arr-mcp/anilist.html',
         {description: 'Browse trending, popular, and seasonal anime from AniList'},
