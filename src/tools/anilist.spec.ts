@@ -44,6 +44,10 @@ describe('lists', () => {
             {season: 'FALL', year: 2019, page: 2, perPage: 20, sort},
             {page: 1, perPage: 20, sort}
         ]);
+        // AniList ignores variables that the query doesn't use, so the query has to filter on them.
+        const filters = calls.map((c) =>
+            (c.body as {query: string}).query.includes('season: $season, seasonYear: $year'));
+        expect(filters).toEqual([true, true, false]);
     });
 
     it('refuses an unknown type, and a season or year for the other lists', async () => {
