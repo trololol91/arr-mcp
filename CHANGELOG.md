@@ -18,6 +18,9 @@ have to be changed.
 
 In TMDB pages that are already open in a chat, "Request" shows an error after the update. Open the page again.
 
+`sonarr_remove_series` refuses the `monitor` values `missing` and `existing`, and with a `seasonNumber` everything but
+`all` and `none` (#53). Change saved prompts that use them.
+
 ### Changes
 
 - `sonarr_remove_series` with a `seasonNumber` deletes the files of that season only. In 0.1.0 to 0.2.0 it deletes the
@@ -61,7 +64,8 @@ In TMDB pages that are already open in a chat, "Request" shows an error after th
   like a title without ratings (#48).
 - `sonarr_remove_series` refuses the `monitor` values `missing` and `existing`, which changed nothing but looked like a
   success. With a `seasonNumber` it accepts only `all` and `none`; before, every value but `none` turned the season on.
-  `sonarr_add_series` refuses an unknown `monitor` value and names the valid ones (#53).
+  `sonarr_add_series` refuses an unknown `monitor` value and names the valid ones, and sends `first` and `latest`
+  under the names that Sonarr has for them (#53).
 
 ## 0.2.0
 

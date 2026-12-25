@@ -40,10 +40,18 @@ describe('adding', () => {
         expect(body).toMatchObject({qualityProfileId: 8, rootFolderPath: '/x', addOptions: {monitor: 'none'}});
     });
 
-    it.each(['all', 'future', 'missing', 'existing', 'first', 'latest', 'none'])('passes the monitor preset %s on', async (monitor) => {
+    it.each([
+        ['all', 'all'],
+        ['future', 'future'],
+        ['missing', 'missing'],
+        ['existing', 'existing'],
+        ['first', 'firstSeason'],
+        ['latest', 'latestSeason'],
+        ['none', 'none']
+    ])('sends the monitor preset %s to Sonarr as %s', async (monitor, sent) => {
         const calls = fakeFetch({...setup, 'POST /api/v3/series': {}});
         await run('sonarr_add_series', {tvdbId: 3, title: 'T', tags: [], monitor});
-        expect(writes(calls)[0]?.body).toMatchObject({addOptions: {monitor}});
+        expect(writes(calls)[0]?.body).toMatchObject({addOptions: {monitor: sent}});
     });
 
     it.each([['nonee', {}], ['None', {}], ['', {}], ['nonee', {seasons: [1]}]])('refuses the unknown monitor value %j before any request, with %j', async (monitor, more) => {
@@ -146,7 +154,7 @@ describe('sonarr_remove_series', () => {
 
     it.each(['future', 'missing', 'existing', 'first', 'latest', 'nonee', '', null])('refuses the monitor value %j for one season before any request', async (monitor) => {
         const calls = fakeFetch({'GET /api/v3/series/9': series, 'PUT /api/v3/series/9': {}});
-        const message = `monitor must be one of all, none with a seasonNumber, got ${JSON.stringify(monitor)}`;
+        const message = `with a seasonNumber, monitor must be one of all, none, got ${JSON.stringify(monitor)}`;
         await expect(run('sonarr_remove_series', {seriesId: 9, monitor, seasonNumber: 2})).rejects.toThrow(message);
         await expect(run('sonarr_remove_series', {seriesId: 9, monitor, seasonNumber: 0})).rejects.toThrow(message);
         expect(calls).toEqual([]);
@@ -157,6 +165,7 @@ describe('sonarr_remove_series', () => {
         const descriptions = JSON.stringify([tool?.description, tool?.inputSchema]);
         expect(descriptions).not.toMatch(/missing|existing/);
         expect(descriptions).toContain('With seasonNumber only all or none');
+        expect(descriptions).toContain('future turns off every season');
     });
 
     it('removes the whole series, keeping the files when asked', async () => {
