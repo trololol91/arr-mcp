@@ -1,4 +1,4 @@
-import {serrGet, serrPost} from '../services/seerr.js';
+import {SeerrError, serrGet, serrPost} from '../services/seerr.js';
 import {text} from './args.js';
 import type {DiscoverPage, ToolModule} from './types.js';
 
@@ -214,7 +214,7 @@ export const serrTools: ToolModule[] = [
             try {
                 return await serrGet(path);
             } catch (err: unknown) {
-                if (err instanceof Error && err.message.includes('404')) return {};
+                if (err instanceof SeerrError && err.status === 404) return {};
                 throw err;
             }
         }
