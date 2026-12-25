@@ -1,3 +1,5 @@
+import {fetchFrom} from './fetch.js';
+
 // TMDB_URL is only for the end-to-end tests, which use a stand-in.
 const baseUrl = (): string => process.env.TMDB_URL ?? 'https://api.themoviedb.org/3';
 
@@ -16,7 +18,7 @@ export const tmdbGet = async (
     for (const [k, v] of Object.entries(params)) {
         url.searchParams.set(k, v);
     }
-    const res = await fetch(url.toString());
+    const res = await fetchFrom('TMDB', url.toString());
     if (!res.ok) {
         const text = await res.text();
         throw new Error(`TMDB GET ${path} → ${res.status}: ${text}`);

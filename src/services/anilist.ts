@@ -1,3 +1,5 @@
+import {fetchFrom} from './fetch.js';
+
 // ANILIST_URL is only for the end-to-end tests, which use a stand-in.
 const baseUrl = (): string => process.env.ANILIST_URL ?? 'https://graphql.anilist.co';
 
@@ -5,7 +7,7 @@ export const anilistQuery = async (
     query: string,
     variables: Record<string, unknown> = {}
 ): Promise<unknown> => {
-    const res = await fetch(baseUrl(), {
+    const res = await fetchFrom('AniList', baseUrl(), {
         method: 'POST',
         headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
         body: JSON.stringify({query, variables})

@@ -264,8 +264,7 @@ describe('a service that fails', () => {
         const calls = failing(() => Promise.reject(new TypeError('fetch failed')));
         const {text, isError} = await call(name, args);
         expect(isError).toBe(true);
-        expect(text).not.toBe('');
-        expect(text).not.toContain('-key');
+        expect(text).toBe(`${services[name.split('_')[0] ?? '']} can't be reached`);
         expect(calls).not.toEqual([]);
         if (readsFirst) expect(writes(calls)).toEqual([]);
     });

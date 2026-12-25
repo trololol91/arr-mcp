@@ -1,3 +1,5 @@
+import {fetchFrom} from './fetch.js';
+
 const baseUrl = (): string => process.env.RADARR_URL ?? 'http://radarr:7878';
 const apiKey = (): string => {
     const key = process.env.RADARR_API_KEY;
@@ -7,7 +9,7 @@ const apiKey = (): string => {
 
 const radarrFetch = async (method: string, path: string, body?: unknown): Promise<unknown> => {
     const url = `${baseUrl()}/api/v3${path}`;
-    const res = await fetch(url, {
+    const res = await fetchFrom('Radarr', url, {
         method,
         headers: {
             'X-Api-Key': apiKey(),
