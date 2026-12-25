@@ -17,6 +17,7 @@ src/
   *.spec.ts             Unit tests, next to each module
   testing/              Test helpers: fake fetch, environment, tool runner
   services/
+    fetch.ts            fetchFrom: fetch, with an error that names the service
     sonarr.ts           sonarrGet / sonarrPost / sonarrPut / sonarrDelete
     radarr.ts           radarrGet / radarrPost / radarrPut / radarrDelete
     qbittorrent.ts      qbtGet / qbtPost

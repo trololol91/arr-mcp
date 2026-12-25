@@ -185,17 +185,18 @@ describe('valid arguments', () => {
     it.each(single)('%s %j', async (name, args, request, body) => {
         const calls = fakeFetch({[request]: {ok: true}});
         const {text, isError} = await call(name, args);
+        // The request first: a wrong one also fails the call, as if the service were down.
+        expect(asked(calls)).toEqual([request]);
         expect(isError, text).toBe(false);
         expect(JSON.parse(text)).toEqual(name === 'qbt_sync_vpn_port' ? {updated: true, listen_port: 51820} : {ok: true});
-        expect(asked(calls)).toEqual([request]);
         expect(calls[0]?.body).toEqual(body);
     });
 
     it.each(others)('%s %j', async (name, args, routes) => {
         const calls = fakeFetch(routes);
         const {text, isError} = await call(name, args);
-        expect(isError, text).toBe(false);
         expect(asked(calls).map((c) => c in routes ? c : c.split('?')[0]).sort()).toEqual(Object.keys(routes).sort());
+        expect(isError, text).toBe(false);
     });
 });
 
@@ -260,11 +261,11 @@ describe('a service that fails', () => {
     });
 
     it.each(all)('%s %j reports that it is down', async (name, args, readsFirst) => {
-        const calls = failing(() => Promise.reject(new TypeError('fetch failed')));
+        const cause = Object.assign(new Error('refused'), {code: 'ECONNREFUSED'});
+        const calls = failing(() => Promise.reject(new TypeError('fetch failed', {cause})));
         const {text, isError} = await call(name, args);
         expect(isError).toBe(true);
-        expect(text).not.toBe('');
-        expect(text).not.toContain('-key');
+        expect(text).toBe(`${services[name.split('_')[0] ?? '']} can't be reached (ECONNREFUSED)`);
         expect(calls).not.toEqual([]);
         if (readsFirst) expect(writes(calls)).toEqual([]);
     });

@@ -1,3 +1,5 @@
+import {fetchFrom} from './fetch.js';
+
 const baseUrl = (): string => process.env.SEERR_URL ?? 'http://seerr:5055';
 const apiKey = (): string => {
     const key = process.env.SEERR_API_KEY;
@@ -17,7 +19,7 @@ export class SeerrError extends Error {
 
 const serrFetch = async (method: string, path: string, body?: unknown): Promise<unknown> => {
     const url = `${baseUrl()}/api/v1${path}`;
-    const res = await fetch(url, {
+    const res = await fetchFrom('Seerr', url, {
         method,
         headers: {
             'X-Api-Key': apiKey(),
