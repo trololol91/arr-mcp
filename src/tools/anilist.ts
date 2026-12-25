@@ -114,10 +114,20 @@ export const trimAnilistItem = (m: AnilistMedia): Record<string, unknown> => ({
     img: m.img ?? null
 });
 
+export const ANILIST_PAGE_TYPES = ['trending', 'popular', 'seasonal', 'search'];
+
+/** The only type that uses each of these options. */
+const OPTION_TYPES = {query: 'search', season: 'seasonal', year: 'seasonal'} as const;
+
 export const fetchAnilistUI = async (
     type: string,
     opts: {page?: number; season?: string; year?: number; query?: string; sort?: string}
 ): Promise<{hasNextPage: boolean; media: AnilistMedia[]}> => {
+    for (const [name, only] of Object.entries(OPTION_TYPES)) {
+        if (type !== only && opts[name as keyof typeof OPTION_TYPES] !== undefined) {
+            throw new Error(`${name} works only with type "${only}", not "${type}"`);
+        }
+    }
     const page = opts.page ?? 1;
     const sort = [toGqlSort(type, opts.sort)];
     let data: PageResponse;

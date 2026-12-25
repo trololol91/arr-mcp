@@ -4,7 +4,7 @@ import {currentSeason} from '../services/anilist.js';
 import {fakeFetch, status} from '../testing/fetch.js';
 import type {Call} from '../testing/fetch.js';
 import {runner} from '../testing/tools.js';
-import {anilistTools} from './anilist.js';
+import {ANILIST_PAGE_TYPES, anilistTools} from './anilist.js';
 
 const run = runner(anilistTools);
 const full = {
@@ -41,9 +41,22 @@ describe('lists', () => {
 });
 
 describe('anilist_ui_page', () => {
+    const needed = (type: string): object => type === 'search' ? {query: 'x'} : {};
+
+    it.each([
+        ['query', 'x', 'search'], ['season', 'FALL', 'seasonal'], ['year', 2020, 'seasonal']
+    ])('%s is refused for every type that has no use for it', async (option, value, only) => {
+        const calls = fakeFetch(answer([]));
+        for (const type of ANILIST_PAGE_TYPES.filter((t) => t !== only)) {
+            await expect(run('anilist_ui_page', {type, page: 1, ...needed(type), [option]: value}))
+                .rejects.toThrow(`${option} works only with type "${only}", not "${type}"`);
+        }
+        expect(calls).toEqual([]);
+    });
+
     it.each(['trending', 'popular', 'seasonal', 'search'])('%s gives short items', async (type) => {
         fakeFetch(answer([full]));
-        await expect(run('anilist_ui_page', {type, page: 2, query: 'x', sort: 'title'})).resolves.toMatchObject({
+        await expect(run('anilist_ui_page', {type, page: 2, ...needed(type), sort: 'title'})).resolves.toMatchObject({
             type, page: 2, hasNextPage: true, items: [{id: 1, ro: 'Ro', en: 'En', ep: 12, sc: 80, ss: 'FALL 2020', ge: ['A', 'B', 'C'], su: 'St'}]
         });
     });
@@ -52,9 +65,9 @@ describe('anilist_ui_page', () => {
         ['trending', 'TRENDING_DESC'], ['popular', 'POPULARITY_DESC'], ['seasonal', 'SCORE_DESC'], ['search', 'SCORE_DESC']
     ])('%s is sorted by %s until another order is picked', async (type, sort) => {
         const calls = fakeFetch(answer([]));
-        await run('anilist_ui_page', {type, page: 2, query: 'x'});
-        await run('anilist_ui_page', {type, page: 2, query: 'x', sort: 'default'});
-        await run('anilist_ui_page', {type, page: 2, query: 'x', sort: 'score-asc'});
+        await run('anilist_ui_page', {type, page: 2, ...needed(type)});
+        await run('anilist_ui_page', {type, page: 2, ...needed(type), sort: 'default'});
+        await run('anilist_ui_page', {type, page: 2, ...needed(type), sort: 'score-asc'});
         if (type === 'search') expect(variables(calls)).toMatchObject({search: 'x', page: 2});
         const sorts = calls.map((c) => (c.body as {variables: {sort: string[]}}).variables.sort);
         expect(sorts).toEqual([[sort], [sort], ['SCORE']]);

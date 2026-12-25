@@ -68,6 +68,31 @@ const TMDB_DISCOVER_CONFIGS: Record<string, DiscoverConfig> = {
     top_rated_tv: {url: '/tv/top_rated',        inferMt: () => 't'}
 };
 
+export const TMDB_PAGE_TYPES = Object.keys(TMDB_DISCOVER_CONFIGS);
+
+const typesFor = (...media: ('movie' | 'tv')[]): string =>
+    TMDB_PAGE_TYPES
+        .filter((t) => media.some((m) => m === TMDB_DISCOVER_CONFIGS[t]?.mediaType))
+        .join(', ');
+
+/** TMDB ignores a filter that a list can't use: the answer would look filtered, but isn't. */
+const refuseUnusableFilters = (
+    type: string,
+    cfg: DiscoverConfig,
+    filters: DiscoverFilters
+): void => {
+    const given = Object.entries(filters).filter(([, v]) => v !== undefined).map(([name]) => name);
+    if (!cfg.mediaType && given.length) {
+        throw new Error(`Type "${type}" has no filters, got ${given.join(', ')}. `
+            + `Types with filters: ${typesFor('movie', 'tv')}`);
+    }
+    const movieOnly = given.filter((name) => name.startsWith('certification'));
+    if (cfg.mediaType === 'tv' && movieOnly.length) {
+        throw new Error(`Type "${type}" can't use ${movieOnly.join(', ')}. `
+            + `Types that can: ${typesFor('movie')}`);
+    }
+};
+
 /** Filters shared by every /discover-backed type: genres, rating, language, runtime and so on. */
 const applyCommonFilters = async (
     p: Record<string, string>,
@@ -148,6 +173,7 @@ export const fetchTmdbDiscoverPage = async (
 ): Promise<DiscoverPage> => {
     const cfg = TMDB_DISCOVER_CONFIGS[type];
     if (!cfg) throw new Error(`Unknown discover type: ${type}`);
+    refuseUnusableFilters(type, cfg, filters);
 
     const params: Record<string, string> = {page: String(page)};
 
@@ -262,8 +288,8 @@ export const tmdbTools: ToolModule[] = [
             },
             required: ['type', 'page']
         },
-        handle: async (args) =>
-            fetchTmdbDiscoverPage(args.type as string, args.page as number, args)
+        handle: async ({type, page, ...filters}) =>
+            fetchTmdbDiscoverPage(type as string, page as number, filters)
     },
     {
         name: 'tmdb_discover_movie',

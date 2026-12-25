@@ -2,7 +2,7 @@
 
 A remote MCP server for managing your arr stack via Claude.ai on mobile. Ask Claude to fix bad downloads, block release groups, request new content, browse trending anime, and check what's popular — all from your phone.
 
-## Tools (92)
+## Tools (78)
 
 | Service | Count | Highlights |
 |---|---|---|
@@ -10,8 +10,8 @@ A remote MCP server for managing your arr stack via Claude.ai on mobile. Ask Cla
 | **Radarr** | 21 + 1 UI | find/add/remove/update movie, history, delete file, blocklist, interactive search, **release browser UI**, grab release, queue management, tags, release profiles |
 | **qBittorrent** | 4 | list torrents, delete torrent, add via magnet, sync VPN port |
 | **Seerr** | 17 | search, request movie/TV, approve/decline, recommendations, ratings |
-| **AniList** | 6 + 4 UI | trending anime, popular, current season, search with recommendations, **anime browser UI** with cover art and one-click Seerr request |
-| **TMDB** | 3 + 12 UI | rich discover filtering (year, genre AND/OR, rating range, language, runtime, certification, watch provider, sort) for movies/TV, **discovery card UI** (trending/popular/upcoming/airing/top rated) |
+| **AniList** | 6 + 1 UI | trending anime, popular, current season, search with recommendations, **anime browser UI** with cover art and one-click Seerr request |
+| **TMDB** | 3 + 1 UI | rich discover filtering (year, genre AND/OR, rating range, language, runtime, certification, watch provider, sort) for movies/TV, **discovery card UI** (trending/popular/upcoming/airing/top rated) |
 
 ### Interactive UI tools
 
@@ -21,22 +21,18 @@ These render directly in Claude.ai chat as card grids or tables:
 |---|---|
 | `sonarr_interactive_search_ui` | Release table with Grab button — no GUID copy-paste needed |
 | `radarr_interactive_search_ui` | Same for movies |
-| `tmdb_trending_ui` | Trending movies & TV this week |
-| `tmdb_trending_day_ui` | Trending movies & TV today |
-| `tmdb_trending_movies_ui` | Trending movies this week |
-| `tmdb_trending_movies_day_ui` | Trending movies today |
-| `tmdb_trending_tv_ui` | Trending TV this week |
-| `tmdb_trending_tv_day_ui` | Trending TV today |
-| `tmdb_popular_movies_ui` | Popular movies, with full filter bar (genre, rating range, year, language, watch provider) |
-| `tmdb_popular_tv_ui` | Popular TV shows, with full filter bar |
-| `tmdb_upcoming_ui` | Upcoming movies, with full filter bar |
-| `tmdb_airing_tv_ui` | Currently airing TV, with full filter bar |
-| `tmdb_top_rated_movies_ui` | All-time top rated movies |
-| `tmdb_top_rated_tv_ui` | All-time top rated TV |
-| `anilist_trending_ui` | Trending anime with cover art and one-click Seerr request |
-| `anilist_popular_ui` | All-time popular anime |
-| `anilist_seasonal_ui` | Current season anime |
-| `anilist_search_ui` | Search anime by title |
+| `tmdb_discover_ui` | Movies and TV shows from TMDB with one-click Request |
+| `anilist_discover_ui` | Anime with cover art and one-click Seerr request |
+
+The `type` option picks the list:
+
+| Tool | `type` |
+|---|---|
+| `tmdb_discover_ui` | `trending`, `trending_movies`, `trending_tv` (this week); the same with `_day` for today; `top_rated_movies`, `top_rated_tv` |
+| `tmdb_discover_ui`, with full filter bar (genre, rating range, year, language, watch provider) | `popular_movies`, `popular_tv`, `upcoming` (movies), `airing_tv` |
+| `anilist_discover_ui` | `trending`, `popular` (all time), `seasonal` (`season` and `year`, default the current season), `search` (needs `query`) |
+
+A filter that the chosen list can't use is refused.
 
 ## Example workflows
 
@@ -115,7 +111,7 @@ To run it without the compose file, add `-v arr-mcp-data:/data`, so that apps st
 3. Complete the OAuth login with your `MCP_AUTH_TOKEN`. The app gets a token of its own and refreshes it by itself; after 90
    days without use it has to sign in again
 
-Once connected, Claude will list all 92 tools automatically. No configuration beyond env vars is needed.
+Once connected, Claude will list all 78 tools automatically. No configuration beyond env vars is needed.
 
 ### Connected apps
 

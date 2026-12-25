@@ -5,6 +5,8 @@ import {beforeEach, describe, expect, it, vi} from 'vitest';
 
 import {ALL_TOOLS, createMcpServer, TOOL_COUNT} from './server.js';
 import {fakeFetch} from './testing/fetch.js';
+import {ANILIST_PAGE_TYPES} from './tools/anilist.js';
+import {TMDB_PAGE_TYPES} from './tools/tmdb.js';
 
 // The UI pages are build output; the end-to-end tests cover the real ones.
 vi.mock('node:fs', () => ({readFileSync: vi.fn((path: string) => `page ${path.split('/').at(-2)}`)}));
@@ -62,14 +64,36 @@ describe('UI tools', () => {
 
     it('TMDB pages use the filters', async () => {
         const calls = fakeFetch({'GET /3/discover/movie': {page: 1, total_pages: 1, results: []}, 'GET /api/v1/media': {}});
-        const {text} = await call('tmdb_popular_movies_ui', {min_rating: 7});
+        const {text} = await call('tmdb_discover_ui', {type: 'popular_movies', min_rating: 7});
         expect(JSON.parse(text)).toMatchObject({type: 'popular_movies', items: []});
         expect(calls.some((c) => c.path.includes('vote_average.gte=7'))).toBe(true);
     });
 
+    it.each([
+        ['tmdb', TMDB_PAGE_TYPES], ['anilist', ANILIST_PAGE_TYPES]
+    ])('%s has one page tool, which names its types', async (app, types) => {
+        const {tools} = await client.listTools();
+        const pages = tools.filter((t) => t.name.startsWith(`${app}_`) && t.name.endsWith('_ui'));
+        expect(pages.map((t) => t.name)).toEqual([`${app}_discover_ui`]);
+        expect(pages[0]?.inputSchema).toMatchObject({required: ['type'], properties: {type: {enum: types}}});
+        for (const type of types) expect(pages[0]?.description).toMatch(new RegExp(`\\b${type}\\b`));
+    });
+
+    it.each([
+        ['tmdb_discover_ui', {type: 'trending', min_rating: 7}, 'Type "trending" has no filters, got min_rating'],
+        ['anilist_discover_ui', {type: 'popular', year: 2019}, 'year works only with type "seasonal", not "popular"'],
+        ['anilist_discover_ui', {type: 'search'}, 'query is required for type=search']
+    ])('%s refuses %j', async (tool, args, message) => {
+        const calls = fakeFetch({});
+        const answer = await call(tool, args);
+        expect(answer.isError).toBe(true);
+        expect(answer.text).toContain(message);
+        expect(calls).toEqual([]);
+    });
+
     it('AniList pages work', async () => {
         fakeFetch({'POST /': {data: {Page: {pageInfo: {hasNextPage: false}, media: [{id: 1, title: {romaji: 'R'}}]}}}});
-        const {text} = await call('anilist_search_ui', {query: 'x'});
+        const {text} = await call('anilist_discover_ui', {type: 'search', query: 'x'});
         expect(JSON.parse(text)).toMatchObject({type: 'search', page: 1, hasNextPage: false, items: [{ro: 'R'}]});
     });
 
@@ -80,7 +104,7 @@ describe('UI tools', () => {
         ['search', {query: 'x'}, {search: 'x', page: 1, sort: ['SCORE_DESC']}]
     ])('the AniList %s page asks for %j', async (type, args, wanted) => {
         const calls = fakeFetch({'POST /': {data: {Page: {pageInfo: {hasNextPage: false}, media: []}}}});
-        await call(`anilist_${type}_ui`, args);
+        await call('anilist_discover_ui', {type, ...args});
         const {variables} = calls[0]?.body as {variables: unknown};
         expect(variables).toEqual({...wanted, perPage: 10});
     });

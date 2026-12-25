@@ -6,8 +6,18 @@ renames that heading to the version and starts a new one. Put what someone must 
 
 ## Unreleased
 
+### Upgrade notes
+
+The tools that open a TMDB or AniList page have new names (#7). If your app doesn't show them, refresh the connector or
+add it again. Permissions that you gave to the old tools have to be given again.
+
 ### Changes
 
+- One tool for all TMDB pages and one for all AniList pages, with the list as `type`: 78 tools, there were 92. The old
+  names are gone: `tmdb_popular_movies_ui` is now `tmdb_discover_ui` with the type `popular_movies`, `anilist_search_ui`
+  is `anilist_discover_ui` with the type `search`, and so on (#7).
+- These two tools, `tmdb_discover_page` and `anilist_ui_page` refuse a filter that the chosen list can't use, such as a
+  genre for `trending` or a content rating for TV. Before, some of them ignored it (#7).
 - A tool refuses an argument that it doesn't have, and names it. Before, a misspelled argument was ignored and the tool
   ran with its defaults, which for some tools means deleting files (#35).
 - `seerr_get_ratings` answers "no ratings" only when Seerr says so with the status 404. Before, any error with `404` in

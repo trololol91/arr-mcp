@@ -29,7 +29,7 @@ for (const [app, args] of [['sonarr', {episodeId: 1}], ['radarr', {movieId: 1}]]
 }
 
 test('TMDB: look closer, request, filter and page', async ({page}) => {
-    const ui = await openUi(page, client, 'tmdb_popular_movies_ui');
+    const ui = await openUi(page, client, 'tmdb_discover_ui', {type: 'popular_movies'});
     const card = (title: string) => ui.locator('.card').filter({hasText: title});
     await expect(ui.locator('.card')).toHaveCount(3);
     await expect(card('Movie 11')).toContainText('Available');
@@ -56,7 +56,7 @@ test('TMDB: look closer, request, filter and page', async ({page}) => {
 });
 
 test('AniList: look closer, request, page and sort', async ({page}) => {
-    const ui = await openUi(page, client, 'anilist_trending_ui');
+    const ui = await openUi(page, client, 'anilist_discover_ui', {type: 'trending'});
     const titles = ui.locator('.card .title');
     const card = ui.locator('.card').filter({hasText: 'Anime 7'});
     await expect(titles).toHaveText(['Anime 3', 'Anime 7']);   // the server's order, not by score

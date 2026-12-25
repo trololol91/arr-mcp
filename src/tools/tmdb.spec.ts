@@ -113,6 +113,30 @@ describe('tmdb_discover_page', () => {
         expect(query(calls, '/discover/tv')).toMatchObject({'air_date.gte': '2026-06-08', 'air_date.lte': '2026-06-29'});
     });
 
+    it.each([
+        'trending', 'trending_day', 'trending_movies', 'trending_movies_day', 'trending_tv', 'trending_tv_day',
+        'top_rated_movies', 'top_rated_tv'
+    ])('%s refuses filters', async (type) => {
+        const calls = fakeFetch(lists);
+        await expect(run('tmdb_discover_page', {type, page: 1, genres: ['Action'], sort_by: 'popularity.desc'})).rejects.toThrow(
+            `Type "${type}" has no filters, got genres, sort_by. Types with filters: popular_movies, popular_tv, upcoming, airing_tv`
+        );
+        expect(calls).toEqual([]);
+    });
+
+    it('takes a content rating for movies only', async () => {
+        const rating = {page: 1, certification: 'PG', certification_country: 'CA'};
+        const calls = fakeFetch({...lists, 'GET /3/discover/movie': empty, 'GET /3/discover/tv': empty});
+        for (const type of ['popular_tv', 'airing_tv']) {
+            await expect(run('tmdb_discover_page', {type, ...rating})).rejects.toThrow(
+                `Type "${type}" can't use certification, certification_country. Types that can: popular_movies, upcoming`
+            );
+        }
+        expect(calls).toEqual([]);
+        await run('tmdb_discover_page', {type: 'upcoming', ...rating});
+        expect(query(calls, '/discover/movie')).toMatchObject({certification: 'PG', certification_country: 'CA'});
+    });
+
     it('works without Seerr, and refuses an unknown type', async () => {
         fakeFetch({'GET /3/tv/top_rated': {...empty, results: [{id: 5}]}, 'GET /api/v1/media': status(500, 'down')});
         await expect(run('tmdb_discover_page', {type: 'top_rated_tv', page: 1})).resolves.toMatchObject({items: [{st: null}]});
