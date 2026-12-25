@@ -29,7 +29,7 @@ src/
     sonarr.ts           23 Sonarr tools
     radarr.ts           21 Radarr tools
     qbittorrent.ts      4 qBittorrent tools
-    seerr.ts            17 Seerr tools + applyBlocklistFilter helper
+    seerr.ts            12 Seerr tools + applyBlocklistFilter helper
     anilist.ts          6 AniList tools + fetchAnilistUI helper
     tmdb.ts             3 TMDB tools (discover_page, discover_movie, discover_tv) + fetchTmdbDiscoverPage/applyCommonFilters helpers
 ui/
@@ -68,10 +68,10 @@ scripts/
 | Sonarr | 23 | 1 (interactive search) |
 | Radarr | 21 | 1 (interactive search) |
 | qBittorrent | 4 | — |
-| Seerr | 17 | — |
+| Seerr | 12 | — |
 | AniList | 6 | 1 (trending / popular / seasonal / search) |
 | TMDB | 3 | 1 (trending / trending today / trending movies / trending movies today / trending TV / trending TV today / popular movies / popular TV / upcoming / airing TV / top rated movies / top rated TV) |
-| **Total** | **74** | **4** → **78 served** |
+| **Total** | **69** | **4** → **73 served** |
 
 Regular tools are registered via `server.registerTool()` and appear in `ALL_TOOLS`. UI app tools are registered via `registerAppTool()` from `@modelcontextprotocol/ext-apps/server` and render HTML iframes in Claude.ai chat. `TOOL_COUNT` in `server.ts` must equal `ALL_TOOLS.length + (number of registerAppTool calls)`.
 
@@ -131,7 +131,7 @@ answer 405. A session ID that an app kept from an earlier version is ignored.
 
 ## Key implementation notes
 
-**Seerr blocklist filtering** — Seerr's discover API does not apply `blocklistLanguage` / `blocklistRegion` server-side; the web UI filters client-side. `seerr_trending`, `seerr_popular_*`, `seerr_upcoming_movies`, and `seerr_discover_page` call `applyBlocklistFilter()` which fetches `/settings/main` and `/blocklist` in parallel and filters results by language, country, and individual tmdbId before returning. The TMDB discovery tools (`tmdb_*`) are a separate, TMDB-native discover path and are not currently run through this filter.
+**Seerr blocklist filtering** — Seerr's discover API does not apply `blocklistLanguage` / `blocklistRegion` server-side; the web UI filters client-side. `seerr_discover` calls `applyBlocklistFilter()` which fetches `/settings/main` and `/blocklist` in parallel and filters results by language, country, and individual tmdbId before returning. The TMDB discovery tools (`tmdb_*`) are a separate, TMDB-native discover path and are not currently run through this filter.
 
 **Release search filtering** — Sonarr and Radarr return blocklisted releases with `rejected: true`. All four release search paths filter these out before returning.
 
