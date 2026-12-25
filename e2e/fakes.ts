@@ -61,7 +61,7 @@ const arr = (service: string, method: string, path: string, body: string): Answe
 };
 
 const seerr = (method: string, path: string, body: string): Answer => {
-    if (path === '/api/v1/media') return ok({results: [{tmdbId: 11, status: 5}]});
+    if (path === '/api/v1/media') return ok({results: [{tmdbId: 11, status: 5}, {tmdbId: 12, status: 4}]});
     if (path === '/api/v1/movie/10') return ok({overview: 'The "whole" story'});
     if (path === '/api/v1/movie/10/ratingscombined') {
         return ok({rt: {criticsScore: 91, criticsRating: 'Fresh'}, imdb: {criticsScore: 8}});
