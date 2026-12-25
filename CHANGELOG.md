@@ -16,6 +16,8 @@ renames that heading to the version and starts a new one. Put what someone must 
   its text, such as one for the id 14043, was hidden that way too (#38).
 - `seerr_request_by_tmdb`, `seerr_get_overview` and `seerr_get_ratings` refuse a `mediaType` other than `movie` and `tv`.
   Before, anything but `movie` counted as TV, so `Movie` requested the show with the movie's id (#36).
+- `sonarr_remove_series` says that nothing was deleted when `deleteFiles` is `false` for a season; it used to answer
+  "Deleted". It also refuses an unknown `monitor` value, such as `nonee`, which looked like a success before (#37).
 
 ## 0.2.0
 

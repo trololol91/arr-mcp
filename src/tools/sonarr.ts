@@ -2,6 +2,8 @@ import {sonarrGet, sonarrPost, sonarrPut, sonarrDelete} from '../services/sonarr
 import {text} from './args.js';
 import type {ToolModule} from './types.js';
 
+const MONITOR_PRESETS = ['all', 'future', 'missing', 'existing', 'first', 'latest', 'none'];
+
 export const sonarrTools: ToolModule[] = [
     {
         name: 'sonarr_find_series',
@@ -313,6 +315,10 @@ export const sonarrTools: ToolModule[] = [
             const deleteFiles = (args.deleteFiles as boolean | undefined) ?? true;
 
             if (monitor !== undefined) {
+                if (!MONITOR_PRESETS.includes(monitor)) {
+                    throw new Error(`monitor must be one of ${MONITOR_PRESETS.join(', ')}, got ${JSON.stringify(monitor)}`);
+                }
+
                 // Update monitoring — fetch series, patch seasons/monitored, PUT back
                 const series = await sonarrGet(`/series/${seriesId}`) as Record<string, unknown>;
                 const seasons = (series.seasons ?? []) as {
@@ -351,7 +357,10 @@ export const sonarrTools: ToolModule[] = [
                 // Delete files for the season
                 const files = await sonarrGet(`/episodefile?seriesId=${seriesId}&seasonNumber=${seasonNumber}`) as {id: number}[];
                 if (!files.length) return {message: 'No files found for that season'};
-                if (deleteFiles) await sonarrDelete('/episodefile/bulk', {episodeFileIds: files.map((f) => f.id)});
+                if (!deleteFiles) {
+                    return {message: `Nothing deleted: deleteFiles is false, so the ${files.length} file(s) for season ${seasonNumber} are kept`};
+                }
+                await sonarrDelete('/episodefile/bulk', {episodeFileIds: files.map((f) => f.id)});
                 return {message: `Deleted ${files.length} file(s) for season ${seasonNumber}`};
             }
 
