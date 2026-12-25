@@ -85,6 +85,22 @@ describe('UI tools', () => {
         expect(variables).toEqual({...wanted, perPage: 10});
     });
 
+    // The TMDB and AniList pages pass the arguments they were opened with on to these tools.
+    it.each([
+        ['tmdb', 'tmdb_discover_page'],
+        ['anilist', 'anilist_ui_page']
+    ])('%s pages can load more with all their arguments', async (app, more) => {
+        const {tools} = await client.listTools();
+        const names = (tool: (typeof tools)[number]): string[] =>
+            Object.keys(tool.inputSchema.properties ?? {});
+        const accepted = tools.filter((t) => t.name === more).flatMap(names);
+        const passed = tools
+            .filter((t) => t.name.startsWith(`${app}_`) && t.name.endsWith('_ui'))
+            .flatMap(names);
+        expect(passed).not.toEqual([]);
+        expect(accepted).toEqual(expect.arrayContaining(passed));
+    });
+
     it('serves the page that each UI tool names', async () => {
         const {tools} = await client.listTools();
         const uris = new Set(tools
