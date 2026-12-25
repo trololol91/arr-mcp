@@ -73,6 +73,18 @@ describe('UI tools', () => {
         expect(JSON.parse(text)).toMatchObject({type: 'search', page: 1, hasNextPage: false, items: [{ro: 'R'}]});
     });
 
+    it.each([
+        ['trending', {page: 2}, {page: 2, sort: ['TRENDING_DESC']}],
+        ['popular', {}, {page: 1, sort: ['POPULARITY_DESC']}],
+        ['seasonal', {season: 'SPRING', year: 2019, page: 3}, {season: 'SPRING', year: 2019, page: 3, sort: ['SCORE_DESC']}],
+        ['search', {query: 'x'}, {search: 'x', page: 1, sort: ['SCORE_DESC']}]
+    ])('the AniList %s page asks for %j', async (type, args, wanted) => {
+        const calls = fakeFetch({'POST /': {data: {Page: {pageInfo: {hasNextPage: false}, media: []}}}});
+        await call(`anilist_${type}_ui`, args);
+        const {variables} = calls[0]?.body as {variables: unknown};
+        expect(variables).toEqual({...wanted, perPage: 10});
+    });
+
     it('serves the page that each UI tool names', async () => {
         const {tools} = await client.listTools();
         const uris = new Set(tools
