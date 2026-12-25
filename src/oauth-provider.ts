@@ -1,6 +1,8 @@
 import {createHash, randomUUID, timingSafeEqual} from 'node:crypto';
 
-import {InvalidGrantError, InvalidTokenError, ServerError} from '@modelcontextprotocol/sdk/server/auth/errors.js';
+import {
+    InvalidClientMetadataError, InvalidGrantError, InvalidTokenError, ServerError
+} from '@modelcontextprotocol/sdk/server/auth/errors.js';
 import type {OAuthServerProvider} from '@modelcontextprotocol/sdk/server/auth/provider.js';
 import type {OAuthClientInformationFull, OAuthTokens} from '@modelcontextprotocol/sdk/shared/auth.js';
 import type {AuthInfo} from '@modelcontextprotocol/sdk/server/auth/types.js';
@@ -71,6 +73,20 @@ export const finishLogin = (loginId: string): string | null => {
 
 const escapeHtml = (text: string): string => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
+/**
+ * Where a login goes, as HTML: a website by its host, anything else by the whole address. That can
+ * name a website anywhere, so nothing is cut off. Only a user name in front of the address's own
+ * host goes: it could look like the host. Spaces are encoded, so an address can't pass for a text.
+ */
+const destinationOf = (address: string): string => {
+    const url = new URL(address);
+    if (['https:', 'http:'].includes(url.protocol)) {
+        return `<strong>${escapeHtml(url.host)}</strong>`;
+    }
+    url.username = url.password = '';
+    return `the app that opens <strong>${escapeHtml(url.href.replaceAll(' ', '%20'))}</strong>`;
+};
+
 const codeFor = (client: OAuthClientInformationFull, code: string): LoginRequest => {
     const entry = live(codes, code);
     if (entry?.clientId !== client.client_id) {
@@ -103,6 +119,10 @@ export const createOAuthProvider = (apps: AppStore): OAuthServerProvider => ({
         getClient: (clientId: string) =>
             clients.get(clientId) ?? attempt(() => apps.client(clientId)),
         registerClient: (given: OAuthClientInformationFull) => {
+            // These open a file or a page's own data, never an app.
+            if (given.redirect_uris.some((u) => ['file:', 'blob:'].includes(new URL(u).protocol))) {
+                throw new InvalidClientMetadataError('Return addresses can\'t be file: or blob:');
+            }
             // Every app is a public client, whatever it asked for: no secret to store or to leak.
             const client = {...given, token_endpoint_auth_method: 'none'};
             delete client.client_secret;
@@ -125,7 +145,7 @@ export const createOAuthProvider = (apps: AppStore): OAuthServerProvider => ({
             state: params.state,
             expiresAt: Date.now() + LOGIN_TTL_MS
         });
-        const destination = escapeHtml(new URL(params.redirectUri).host);
+        const destination = destinationOf(params.redirectUri);
         const html = `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -137,7 +157,7 @@ export const createOAuthProvider = (apps: AppStore): OAuthServerProvider => ({
     body{font-family:system-ui,sans-serif;background:#0f0f13;color:#e2e2e2;display:flex;align-items:center;justify-content:center;min-height:100vh;padding:16px}
     .card{background:#1a1a24;border:1px solid #2a2a38;border-radius:12px;padding:32px;width:100%;max-width:360px}
     h1{font-size:18px;font-weight:600;margin-bottom:6px}
-    p{font-size:13px;color:#888;margin-bottom:24px}
+    p{font-size:13px;color:#888;margin-bottom:24px;overflow-wrap:anywhere}
     input[type=password]{width:100%;padding:10px 12px;background:#0f0f13;border:1px solid #2a2a38;border-radius:6px;color:#e2e2e2;font-size:14px;outline:none;margin-bottom:16px}
     input[type=password]:focus{border-color:#5b5bd6}
     button{width:100%;padding:10px;background:#5b5bd6;color:#fff;border:none;border-radius:6px;font-size:14px;cursor:pointer;font-weight:500}
@@ -147,7 +167,7 @@ export const createOAuthProvider = (apps: AppStore): OAuthServerProvider => ({
 <body>
   <div class="card">
     <h1>arr-mcp</h1>
-    <p>Enter the access token to give <strong>${destination}</strong> control of your arr stack. Only continue if you started this yourself.</p>
+    <p>Enter the access token to give ${destination} control of your arr stack. Only continue if you started this yourself.</p>
     <form method="POST" action="/oauth/submit">
       <input type="hidden" name="login" value="${loginId}" />
       <input type="password" name="token" placeholder="Access token" required autofocus />

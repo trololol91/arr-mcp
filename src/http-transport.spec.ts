@@ -226,11 +226,32 @@ describe('login', () => {
 
     it.each([
         [['javascript:alert(1)']], [['data:text/html,x']], [['vbscript:x']], [['not an address']],
-        [['/callback']], [[callback, 'javascript:alert(1)']], [callback], [undefined]
+        [['/callback']], [[callback, 'javascript:alert(1)']], [callback], [undefined],
+        [['file:///made-up']], [[callback, 'blob:https://client.test/x']]
     ])('registers no app with the return addresses %j', async (addresses) => {
         const res = await registration({redirect_uris: addresses});
         expect(res.status).toBe(400);
         expect(await res.json()).toMatchObject({error: 'invalid_client_metadata'});
+    });
+
+    it.each([
+        ['https://name@client.test:8443/callback', '<strong>client.test:8443</strong>'],
+        ['http://127.0.0.1:4000/callback', '<strong>127.0.0.1:4000</strong>'],
+        ['made-up:/callback', 'the app that opens <strong>made-up:/callback</strong>'],
+        // These can pass the login on to a website, so all of the address is shown.
+        ['made-up:https://other.test/x', 'the app that opens <strong>made-up:https://other.test/x</strong>'],
+        ['intent://client.test/x?a=1#Intent;package=other;end', 'the app that opens <strong>intent://client.test/x?a=1#Intent;package=other;end</strong>'],
+        ['made-up://client.test@other.test/x', 'the app that opens <strong>made-up://other.test/x</strong>'],
+        ['made-up:https://client.test@other.test/x', 'the app that opens <strong>made-up:https://client.test@other.test/x</strong>'],
+        ['made-up:client.test control. Not other.test/x', 'the app that opens <strong>made-up:client.test%20control.%20Not%20other.test/x</strong>'],
+        [`made-up:/${'x'.repeat(500)}/other.test`, `the app that opens <strong>made-up:/${'x'.repeat(500)}/other.test</strong>`],
+        ['made-up:/<b>', 'the app that opens <strong>made-up:/%3Cb%3E</strong>'],
+        ['made-up:<b>"&', 'the app that opens <strong>made-up:&#60;b&#62;&#34;&#38;</strong>']
+    ])('a login that goes to %s says so', async (address, shown) => {
+        const res = await registration({redirect_uris: [address]});
+        const {client_id: client} = await res.json() as {client_id: string};
+        const html = await (await authorize(client, {redirect_uri: address})).text();
+        expect(html).toContain(`to give ${shown} control of your arr stack`);
     });
 
     it('shows where the token goes and allows no scripts or frames', async () => {
