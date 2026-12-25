@@ -16,7 +16,7 @@ for (const [size, viewport] of Object.entries(sizes)) test.describe(size, () => 
 
     for (const [app, args] of [['sonarr', {episodeId: 1}], ['radarr', {movieId: 1}]] as const) {
         test(`${app} releases: grab one, and see when it fails`, async ({page}) => {
-            const ui = await openUi(page, client, `${app}_interactive_search_ui`, args);
+            const {ui, calls} = await openUi(page, client, `${app}_interactive_search_ui`, args);
             await expect(ui.getByText('3 releases')).toBeVisible();
             const row = (text: string) => ui.getByRole('row').filter({hasText: text});
             await expect(row('Release good')).toContainText('2.00 GB');
@@ -25,6 +25,8 @@ for (const [size, viewport] of Object.entries(sizes)) test.describe(size, () => 
 
             await row('Release good').getByRole('button', {name: 'Grab'}).click();
             await expect(row('Release good')).toContainText('Grabbed');
+            // The stand-ins are shared with the other width, so this page's own calls count too.
+            expect(calls).toContain(`${app}_grab_release {"guid":"good","indexerId":1}`);
             expect(await received()).toContain(`POST /${app}/api/v3/release {"guid":"good","indexerId":1}`);
 
             await row('Release refused').getByRole('button', {name: 'Grab'}).click();
@@ -34,7 +36,7 @@ for (const [size, viewport] of Object.entries(sizes)) test.describe(size, () => 
     }
 
     test('TMDB: look closer, request, filter and page', async ({page}) => {
-        const ui = await openUi(page, client, 'tmdb_popular_movies_ui');
+        const {ui} = await openUi(page, client, 'tmdb_popular_movies_ui');
         const card = (title: string) => ui.locator('.card').filter({hasText: title});
         await expect(ui.locator('.card')).toHaveCount(3);
         await expect(card('Movie 11')).toContainText('Available');
@@ -61,7 +63,7 @@ for (const [size, viewport] of Object.entries(sizes)) test.describe(size, () => 
     });
 
     test('AniList: look closer, request, page and sort', async ({page}) => {
-        const ui = await openUi(page, client, 'anilist_trending_ui');
+        const {ui, calls} = await openUi(page, client, 'anilist_trending_ui');
         const titles = ui.locator('.card .title');
         const card = ui.locator('.card').filter({hasText: 'Anime 7'});
         await expect(titles).toHaveText(['Anime 3', 'Anime 7']);   // the server's order, not by score
@@ -69,6 +71,7 @@ for (const [size, viewport] of Object.entries(sizes)) test.describe(size, () => 
         await expect(card.locator('.overview')).toHaveText('The "whole"story');
         await card.getByRole('button', {name: 'Request'}).click();
         await expect(card).toContainText('Requested');
+        expect(calls).toContain('seerr_request_by_title {"title":"Anime 7"}');
         expect(await received()).toContain(
             'POST /seerr/api/v1/request {"mediaType":"tv","mediaId":70,"tvdbId":700,"seasons":"all"}'
         );
@@ -88,7 +91,7 @@ for (const [size, viewport] of Object.entries(sizes)) test.describe(size, () => 
         test(`${name}: no button needs scrolling sideways`, async ({page}) => {
             // A known bug. This turns red once it is fixed: remove the line then.
             test.fail(size === 'phone' && first === 'Grab', 'issue #46');
-            const ui = await openUi(page, client, name, args);
+            const {ui} = await openUi(page, client, name, args);
             await expect(ui.getByRole('button', {name: first}).first()).toBeAttached();
             expect(await offScreen(page, ui)).toEqual([]);
         });
