@@ -6,6 +6,8 @@ renames that heading to the version and starts a new one. Put what someone must 
 
 ## Unreleased
 
+## 0.3.0
+
 ### Upgrade notes
 
 If you deleted a season with `sonarr_remove_series` in 0.1.0 to 0.2.0, check the show's other seasons: those releases
