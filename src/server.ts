@@ -168,7 +168,7 @@ export const createMcpServer = (): McpServer => {
         max_rating: z.number().optional().describe('Maximum vote average (0–10)'),
         min_votes: z.number().optional().describe('Minimum vote count'),
         original_language: z.string().optional().describe('ISO 639-1 language code, e.g. en, ja'),
-        sort_by: z.string().optional().describe('Sort order, e.g. popularity.desc, vote_average.desc'),
+        sort_by: z.string().optional().describe('Sort order, e.g. popularity.desc, vote_average.desc; by date: primary_release_date.desc for movies, first_air_date.desc for TV'),
         year: z.number().optional().describe('Exact release year'),
         year_gte: z.number().optional().describe('Release year ≥ this'),
         year_lte: z.number().optional().describe('Release year ≤ this'),

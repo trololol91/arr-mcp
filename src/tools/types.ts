@@ -16,5 +16,9 @@ export interface DiscoverPage {
     type: string;
     page: number;
     totalPages: number;
+    /** The order asked for; missing for lists in a fixed order (trending, top rated). */
+    sort?: string;
+    /** What such a list holds: TMDB names some orders differently for movies and TV. */
+    media?: 'movie' | 'tv';
     items: Record<string, unknown>[];
 }

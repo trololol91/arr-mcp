@@ -103,6 +103,32 @@ describe('tmdb_discover_page', () => {
         expect(kinds).toEqual(all);
     });
 
+    it.each([
+        ['popular_movies', '/discover/movie', 'popularity.desc', '50'],
+        ['popular_tv', '/discover/tv', 'popularity.desc', '50'],
+        ['upcoming', '/discover/movie', 'primary_release_date.asc', '0'],
+        ['airing_tv', '/discover/tv', 'popularity.desc', '0'],
+        ['trending', '/trending/all/week'], ['trending_day', '/trending/all/day'],
+        ['trending_movies', '/trending/movie/week'], ['trending_movies_day', '/trending/movie/day'],
+        ['trending_tv', '/trending/tv/week'], ['trending_tv_day', '/trending/tv/day'],
+        ['top_rated_movies', '/movie/top_rated'], ['top_rated_tv', '/tv/top_rated']
+    ])('%s asks for its page, order and minimum of votes', async (type, path, sort?: string, votes?: string) => {
+        const calls = fakeFetch({...lists, [`GET /3${path}`]: empty});
+        const answer = await run('tmdb_discover_page', {type, page: 3}) as {sort?: string; media?: string};
+        const asked = query(calls, path);
+        expect([asked.page, asked.sort_by, asked['vote_count.gte']]).toEqual(['3', sort, votes]);
+        // The page marks this order as active, and offers the orders of this kind of list.
+        const media = path === '/discover/tv' ? 'tv' : 'movie';
+        expect([answer.sort, answer.media]).toEqual(sort ? [sort, media] : [undefined, undefined]);
+    });
+
+    it('answers with the chosen order', async () => {
+        const calls = fakeFetch({...lists, 'GET /3/discover/movie': empty});
+        const args = {type: 'upcoming', page: 1, sort_by: 'popularity.desc', min_votes: 5};
+        await expect(run('tmdb_discover_page', args)).resolves.toMatchObject({sort: 'popularity.desc'});
+        expect(query(calls, '/discover/movie')).toMatchObject({sort_by: 'popularity.desc', 'vote_count.gte': '5'});
+    });
+
     it('limits upcoming and airing to dates around today', async () => {
         vi.useFakeTimers({toFake: ['Date'], now: new Date('2026-06-15T12:00:00Z')});
         const calls = fakeFetch({...lists, 'GET /3/discover/movie': empty, 'GET /3/discover/tv': empty});
