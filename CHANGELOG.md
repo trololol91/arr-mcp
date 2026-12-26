@@ -21,6 +21,9 @@ In TMDB pages that are already open in a chat, "Request" shows an error after th
 `sonarr_remove_series` refuses the `monitor` values `future`, `missing` and `existing`, and with a `seasonNumber`
 everything but `all` and `none` (#53, #67). Change saved prompts that use them.
 
+`sonarr_remove_series` removes a whole series only with `removeSeries: true`, and then keeps its files unless the call
+has `deleteFiles: true` (#59). Change saved prompts that remove a series.
+
 ### Changes
 
 - `sonarr_remove_series` with a `seasonNumber` deletes the files of that season only. In 0.1.0 to 0.2.0 it deletes the
@@ -69,6 +72,9 @@ everything but `all` and `none` (#53, #67). Change saved prompts that use them.
 - `sonarr_remove_series` refuses the `monitor` value `future`, which turned every season off, also for episodes that had
   not aired yet. With a `monitor` value and a `seasonNumber` that the series doesn't have, it fails and names the seasons
   there are; before, nothing changed but it looked like a success (#67).
+- `sonarr_remove_series` with only a `seriesId` is refused, and the message names the options. Before, it removed the
+  whole series and deleted its files. That now takes `removeSeries: true`, and `deleteFiles: true` for the files; for one
+  season, `deleteFiles` is still `true` by default (#59).
 
 ## 0.2.0
 
