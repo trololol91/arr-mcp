@@ -74,7 +74,7 @@ export const received = async (): Promise<string[]> => {
 };
 
 /** The chat app's side of a UI tool: answers the page in the iframe and passes its calls on. */
-const host = (html: string, args: string, result: string): string => `<!DOCTYPE html>
+const host = (html: string, args: string, result: string, theme: string): string => `<!DOCTYPE html>
 <body style="margin:0"><iframe sandbox="allow-scripts" style="border:0;width:100%;height:100vh"></iframe>
 <script>
 const frame = document.querySelector('iframe');
@@ -84,7 +84,7 @@ window.addEventListener('message', async ({data, source}) => {
     if (data.method === 'ui/initialize') {
         send({id: data.id, result: {
             protocolVersion: data.params.protocolVersion, hostInfo: {name: 'e2e', version: '0'},
-            hostCapabilities: {serverTools: {}}, hostContext: {theme: 'light'}
+            hostCapabilities: {serverTools: {}}, hostContext: {theme: '${theme}'}
         }});
     } else if (data.method === 'ui/notifications/initialized') {
         send({method: 'ui/notifications/tool-input', params: {arguments: ${args}}});
@@ -100,7 +100,8 @@ const literal = (value: unknown): string => JSON.stringify(value).replaceAll('<'
 
 /** Runs a UI tool the way a chat app does, and shows its page. `calls`: the tools that it runs. */
 export const openUi = async (
-    page: Page, client: Client, name: string, args: Record<string, unknown> = {}
+    page: Page, client: Client, name: string, args: Record<string, unknown> = {},
+    theme: 'light' | 'dark' = 'light'
 ): Promise<{ui: FrameLocator; calls: string[]}> => {
     const {tools} = await client.listTools();
     const ui = tools.find((t) => t.name === name)?._meta?.ui as {resourceUri: string};
@@ -112,7 +113,8 @@ export const openUi = async (
         calls.push(`${tool} ${JSON.stringify(given)}`);
         return call(tool, given);
     });
-    await page.setContent(host(literal(html), literal(args), literal(await call(name, args))));
+    const result = literal(await call(name, args));
+    await page.setContent(host(literal(html), literal(args), result, theme));
     return {ui: page.frameLocator('iframe'), calls};
 };
 

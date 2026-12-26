@@ -1,31 +1,16 @@
-// The test cases of test-plan/tools/plan.md that no unit test covers, by their number. run.sh
-// starts the app and runs this; the results go to the folder given as argument.
-import {readFileSync, writeFileSync} from 'node:fs';
-import {fileURLToPath} from 'node:url';
-
-import {ADDRESS, caller, connect, FAKES, TOKEN} from '../../../e2e/helpers.ts';
+// The test cases of test-plan/tools/plan.md that no unit test covers, by their number.
+// test-plan/run.sh starts the app and runs this.
+import {ADDRESS, caller, connect, TOKEN} from '../../e2e/helpers.ts';
 import {
-    Answer, checkUnitTests, Checks, readPlan, received, standIn, startStandIn, writes
-} from './harness.ts';
-import type {Request, Routes} from './harness.ts';
+    Answer, checkInventory, readPlan, received, runPlan, standIn, startStandIn, unitTests, writes
+} from '../harness.ts';
+import type {Checks, Request, Routes} from '../harness.ts';
 
 type Args = Record<string, unknown>;
 interface Reply {text: string; isError: boolean}
 
-for (const address of [ADDRESS, FAKES]) {
-    if (!['127.0.0.1', 'localhost'].includes(new URL(address).hostname)) {
-        throw new Error(`${address} is not on this computer`);
-    }
-}
-const out = process.argv[2];
-if (out === undefined) throw new Error('usage: cases.ts <folder for the results> (run run.sh)');
-
-const plan = readPlan(fileURLToPath(new URL('../plan.md', import.meta.url)));
+const plan = readPlan(new URL('plan.md', import.meta.url));
 const stop = await startStandIn();
-for (let left = 100; !await fetch(`${ADDRESS}/health`).then((r) => r.ok, () => false); left--) {
-    if (left === 0) throw new Error('the app does not answer');
-    await new Promise((done) => { setTimeout(done, 200); });
-}
 const client = await connect();
 const {tools} = await client.listTools();
 
@@ -264,23 +249,9 @@ const ANILIST_PAGES: Args[] = [
 
 const cases: Record<string, (c: Checks) => Promise<string | undefined>> = {
     'TC-01': async (c) => {
-        const known = new Set(plan.cases.map(({id}) => id));
-        c.equal('test cases with the same number', plan.cases.length, known.size);
-        c.equal('unit tests that the plan names',
-            plan.cases.flatMap(({tests}) => tests).length, plan.mentions);
-        c.equal('tools', [...plan.inventory.keys()].sort(), tools.map((t) => t.name).sort());
-        let inputs = 0;
-        for (const tool of tools) {
-            const planned = plan.inventory.get(tool.name) ?? new Map<string, string[]>();
-            const offered = Object.keys(tool.inputSchema.properties ?? {});
-            inputs += offered.length;
-            c.equal(`${tool.name}: inputs`,
-                [...planned.keys()].filter((k) => k !== '').sort(), offered.sort());
-            for (const [input, ids] of planned) {
-                c.ok(ids.length > 0 && ids.every((id) => known.has(id)),
-                    `${tool.name} ${input}: no test case, or an unknown one (${ids.join(', ')})`);
-            }
-        }
+        const offered = tools.map((t): [string, string[]] =>
+            [t.name, Object.keys(t.inputSchema.properties ?? {})]);
+        const inputs = checkInventory(c, plan, new Map(offered));
         return Promise.resolve(`${tools.length} tools, ${inputs} inputs`);
     },
     'TC-02': async (c) => {
@@ -622,41 +593,6 @@ const cases: Record<string, (c: Checks) => Promise<string | undefined>> = {
     }
 };
 
-// ---- Run them, in the order of the plan ----
-
-const unitTests = JSON.parse(readFileSync(`${out}/unit-tests.json`, 'utf-8')) as
-    Parameters<typeof checkUnitTests>[1];
-const cell = (text: string): string => text.replaceAll('|', '\\|').replaceAll('\n', ' ');
-const rows: string[] = [];
-const totals: Record<string, number> = {PASS: 0, FAIL: 0, SKIPPED: 0};
-const planned = new Set(plan.cases.map(({id}) => id));
-const failures = Object.keys(cases).filter((id) => !planned.has(id))
-    .map((id) => `${id} is not in the plan`);
-
-for (const {id, subject, tests, skipped} of plan.cases) {
-    const c = new Checks();
-    const run = cases[id];
-    let evidence = '';
-    if (skipped) {
-        evidence = 'see the plan';
-    } else if (tests.length > 0) {
-        evidence = checkUnitTests(c, unitTests, tests);
-    } else if (run) {
-        const more = await run(c).catch((err: unknown) => { c.ok(false, String(err)); });
-        evidence = `${c.count} check${c.count === 1 ? '' : 's'}${more === undefined ? '' : `; ${more}`}`;
-    } else {
-        c.ok(false, 'the plan names no unit test and cases.ts has no function for it');
-    }
-    const result = skipped ? 'SKIPPED' : c.failed.length > 0 ? 'FAIL' : 'PASS';
-    totals[result] = (totals[result] ?? 0) + 1;
-    if (result === 'FAIL') evidence = `${c.failed.length} of ${c.count} checks: ${c.failed[0]}`;
-    failures.push(...c.failed.map((f) => `${id} ${f}`));
-    rows.push(`| ${id} | ${cell(subject)} | ${result} | ${cell(evidence)} |`);
-}
-writeFileSync(`${out}/results.md`,
-    `| TC | Subject | Result | Evidence |\n| --- | --- | --- | --- |\n${rows.join('\n')}\n`);
+await runPlan(plan, cases, unitTests());
 await client.close();
 stop();
-console.log(failures.join('\n'));
-console.log(`${totals.PASS} PASS, ${totals.FAIL} FAIL, ${totals.SKIPPED} SKIPPED; see ${out}/results.md`);
-process.exitCode = failures.length > 0 ? 1 : 0;

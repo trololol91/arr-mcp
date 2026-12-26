@@ -1,14 +1,22 @@
 #!/bin/sh
-# Runs the test plan of the tools (test-plan/tools/plan.md) on this computer: builds the app, runs the
-# unit tests that the plan names, starts the app with empty data, a random token and stand-ins for all
-# services, runs the other test cases, and stops what it started.
+# Runs a test plan (test-plan/<area>/plan.md) on this computer: builds the app, runs the unit tests,
+# starts the app with empty data, a random token and stand-ins for all services, runs the test cases,
+# and stops what it started.
 #
-# usage: test-plan/tools/run/run.sh
+# usage: test-plan/run.sh tools|pages
 #
-# It needs `npm ci` and the free ports 3000, 4000 and 4001. The app listens on all network interfaces
-# while it runs, like in `scripts/e2e.sh --no-docker`. The results are in test-results/tools/.
+# It needs `npm ci` and the free ports 3000, 4000 and 4001, and for the pages Playwright's Chromium
+# (`npx playwright install chromium-headless-shell`, or E2E_BROWSER=<path> for another one). The app
+# listens on all network interfaces while it runs, like in `scripts/e2e.sh --no-docker`. The results
+# are in test-results/<area>/.
 set -eu
-cd "$(dirname "$0")/../../.."
+cd "$(dirname "$0")/.."
+
+AREA=${1:-}
+case "$AREA" in
+    tools|pages) ;;
+    *) echo "usage: test-plan/run.sh tools|pages" >&2; exit 2 ;;
+esac
 
 # Something else on these ports would be tested instead of the app.
 node -e '
@@ -41,7 +49,7 @@ done
 
 TMP=$(mktemp -d)
 TOKEN=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')
-OUT=test-results/tools
+OUT=test-results/$AREA
 APP=
 FAKES=
 NODE=$(node -p process.execPath)
@@ -84,7 +92,7 @@ APP=$!
 
 echo "== test cases"
 status=0
-MCP_AUTH_TOKEN="$TOKEN" E2E_STATE="$TMP" "$NODE" test-plan/tools/run/cases.ts "$OUT" || status=$?
+MCP_AUTH_TOKEN="$TOKEN" E2E_STATE="$TMP" "$NODE" "test-plan/$AREA/cases.ts" "$OUT" || status=$?
 # Without results it was not a test case that failed, but the run itself.
 [ -s "$OUT/results.md" ] || tail -n 20 "$TMP/fakes.log" "$TMP/app.log" >&2
 exit "$status"
