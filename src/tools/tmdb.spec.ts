@@ -114,10 +114,12 @@ describe('tmdb_discover_page', () => {
         ['top_rated_movies', '/movie/top_rated'], ['top_rated_tv', '/tv/top_rated']
     ])('%s asks for its page, order and minimum of votes', async (type, path, sort?: string, votes?: string) => {
         const calls = fakeFetch({...lists, [`GET /3${path}`]: empty});
-        const answer = await run('tmdb_discover_page', {type, page: 3}) as {sort?: string};
+        const answer = await run('tmdb_discover_page', {type, page: 3}) as {sort?: string; media?: string};
         const asked = query(calls, path);
         expect([asked.page, asked.sort_by, asked['vote_count.gte']]).toEqual(['3', sort, votes]);
-        expect(answer.sort).toBe(sort);   // the page marks this order as active
+        // The page marks this order as active, and offers the orders of this kind of list.
+        const media = path === '/discover/tv' ? 'tv' : 'movie';
+        expect([answer.sort, answer.media]).toEqual(sort ? [sort, media] : [undefined, undefined]);
     });
 
     it('answers with the chosen order', async () => {

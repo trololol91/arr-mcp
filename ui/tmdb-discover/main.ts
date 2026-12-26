@@ -18,6 +18,7 @@ interface PageData {
     page: number;
     totalPages: number;
     sort?: string;
+    media?: 'movie' | 'tv';
     items: DiscoverItem[];
 }
 
@@ -177,11 +178,13 @@ let currentPage = 1;
 let totalPages = 1;
 let currentFilters: Record<string, unknown> = {};
 let currentSort: string | undefined;
+/** Counts the reloads: an answer to an older request no longer fits the buttons and filters. */
+let reloads = 0;
 let grid: HTMLElement | null = null;
 
-const initGrid = (): void => {
+const initGrid = (media: PageData['media']): void => {
     const supportsFilters = !['trending', 'trending_day', 'trending_movies', 'trending_movies_day', 'trending_tv', 'trending_tv_day', 'top_rated_movies', 'top_rated_tv'].includes(currentType);
-    const sortBtns = sortOptions(currentType).map((o) =>
+    const sortBtns = sortOptions(currentType, media).map((o) =>
         `<button class="sort-btn${currentSort === o.value ? ' active' : ''}" data-sort="${o.value}">${o.label}</button>`
     ).join('');
     const strArr = (key: string): string =>
@@ -257,18 +260,21 @@ const fetchPage = async (page: number): Promise<PageData> =>
 
 const refetchFiltered = async (): Promise<void> => {
     if (!grid) return;
+    const reload = ++reloads;
     grid.innerHTML = '<div style="padding:8px 0;color:var(--text2)">Loading…</div>';
     const footer = document.getElementById('footer');
     if (footer) footer.innerHTML = '';
     try {
         await connectionReady;
         const data = await fetchPage(1);
+        if (reload !== reloads) return;
         currentPage = data.page;
         totalPages = data.totalPages;
         grid.innerHTML = '';
         renderCards(data.items, grid);
         updateFooter();
     } catch (err: unknown) {
+        if (reload !== reloads) return;
         const msg = err instanceof Error ? err.message : String(err);
         grid.innerHTML = `<div style="color:var(--error)">Failed to load: ${escHtml(msg)}</div>`;
     }
@@ -285,11 +291,13 @@ const updateFooter = (): void => {
 };
 
 const loadMore = async (): Promise<void> => {
+    const reload = reloads;
     const btn = document.getElementById('load-more') as HTMLButtonElement;
     if (btn) { btn.disabled = true; btn.textContent = 'Loading…'; }
     try {
         await connectionReady;
         const data = await fetchPage(currentPage + 1);
+        if (reload !== reloads) return;
         currentPage = data.page;
         totalPages = data.totalPages;
         renderCards(data.items, grid!);
@@ -315,7 +323,7 @@ app.ontoolresult = (params) => {
         currentPage = data.page;
         totalPages = data.totalPages;
         currentSort = data.sort;
-        initGrid();
+        initGrid(data.media);
         renderCards(data.items, grid!);
         updateFooter();
     } catch (err: unknown) {

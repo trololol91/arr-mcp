@@ -108,6 +108,31 @@ for (const [size, viewport] of Object.entries(sizes)) test.describe(size, () => 
         expect(await offScreen(page, ui)).toEqual([]);
     });
 
+    test('TMDB: a late answer never replaces the order that was chosen last', async ({page}) => {
+        const {ui, calls} = await openUi(page, client, 'tmdb_discover_ui', {type: 'popular_tv'});
+        const titles = ui.locator('.card .title');
+        await expect(titles).toHaveCount(3);
+        // Holds every answer back but the one for "Newest".
+        await page.evaluate(`{
+            const call = window.callTool;
+            const held = new Promise((done) => { window.release = done; });
+            window.callTool = async (name, args) => {
+                const answer = await call(name, args);
+                if (args.sort_by !== 'first_air_date.desc') await held;
+                return answer;
+            };
+        }`);
+        await ui.getByRole('button', {name: 'Load more'}).click();
+        await ui.getByRole('button', {name: 'Top Rated'}).click();
+        await ui.getByRole('button', {name: 'Newest'}).click();
+        await expect(titles).toHaveText(['Newest show']);
+        expect(calls).toHaveLength(3);
+        await page.evaluate('release()');
+        await ui.locator('html').evaluate('new Promise((done) => setTimeout(done, 300))');
+        await expect(titles).toHaveText(['Newest show']);
+        await expect(ui.locator('.sort-btn.active')).toHaveText(['Newest']);
+    });
+
     test('AniList: look closer, request, page and sort', async ({page}) => {
         const {ui, calls} = await openUi(page, client, 'anilist_discover_ui', {type: 'trending'});
         const titles = ui.locator('.card .title');

@@ -151,12 +151,12 @@ const trimTmdbDiscoverPage = (
     type: string,
     inferMt: (r: Record<string, unknown>) => 'm' | 't',
     statusMap: Map<number, number>,
-    sort?: string
+    order: Pick<DiscoverPage, 'sort' | 'media'>
 ): DiscoverPage => ({
     type,
     page: raw.page,
     totalPages: raw.total_pages,
-    sort,
+    ...order,
     items: raw.results.slice(0, 10).map((r) => ({
         mid: r.id,
         mt: inferMt(r),
@@ -203,7 +203,8 @@ export const fetchTmdbDiscoverPage = async (
         tmdbGet(cfg.url, params) as Promise<TmdbDiscoverRaw>,
         buildStatusMap()
     ]);
-    return trimTmdbDiscoverPage(raw, type, cfg.inferMt, statusMap, params.sort_by);
+    const order = {sort: params.sort_by, media: cfg.mediaType};
+    return trimTmdbDiscoverPage(raw, type, cfg.inferMt, statusMap, order);
 };
 
 type TmdbRawResult = Record<string, unknown>;
@@ -288,7 +289,7 @@ export const tmdbTools: ToolModule[] = [
                 page: {type: 'number', description: 'Page number'},
                 ...commonFilterSchemaProps,
                 ...certificationSchemaProps,
-                sort_by: {type: 'string', description: 'Sort order'},
+                sort_by: {type: 'string', description: 'Sort order, e.g. popularity.desc, vote_average.desc; by date: primary_release_date.desc for movies, first_air_date.desc for TV'},
                 year: {type: 'number', description: 'Exact release year'},
                 year_gte: {type: 'number', description: 'Release year ≥ this'},
                 year_lte: {type: 'number', description: 'Release year ≤ this'}

@@ -11,7 +11,8 @@ renames that heading to the version and starts a new one. Put what someone must 
   the whole table, long group and indexer names wrap instead of pushing "Grab" out (#46).
 - On the TMDB page, the active sort button is the order that the list has. Upcoming movies start with the new button
   "Soonest"; before, "Popular" was marked there and did nothing. For shows, "Newest" asks TMDB for the newest first air
-  date; before, it sent an order that exists for movies only (#40).
+  date; before, it sent an order that exists for movies only. When you choose another order or filter while the
+  page still loads, a late answer no longer replaces the list that you chose last (#40).
 
 ## 0.3.0
 

@@ -47,6 +47,9 @@ const tmdb = (path: string, query: URLSearchParams): Answer => {
     if (query.get('with_genres') === '1') {
         return ok({page: 1, total_pages: 1, results: [movie(30, {title: 'Filtered'})]});
     }
+    if (query.get('sort_by') === 'first_air_date.desc') {
+        return ok({page: 1, total_pages: 1, results: [movie(31, {title: 'Newest show'})]});
+    }
     const page = Number(query.get('page'));
     const results = page === 1
         ? [movie(10, {overview: 'o'.repeat(200)}), movie(11), movie(12, {title: '<b>Bold</b>'})]

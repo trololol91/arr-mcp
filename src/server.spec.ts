@@ -112,6 +112,15 @@ describe('UI tools', () => {
         expect(calls).toEqual([]);
     });
 
+    it('TMDB pages name the date to sort by for movies and for TV', async () => {
+        const {tools} = await client.listTools();
+        for (const name of ['tmdb_discover_ui', 'tmdb_discover_page']) {
+            const sort = tools.find((t) => t.name === name)?.inputSchema.properties?.sort_by;
+            expect((sort as {description: string}).description, name)
+                .toMatch(/primary_release_date\.desc for movies.*first_air_date\.desc for TV/);
+        }
+    });
+
     it('AniList pages work', async () => {
         fakeFetch({'POST /': {data: {Page: {pageInfo: {hasNextPage: false}, media: [{id: 1, title: {romaji: 'R'}}]}}}});
         const {text} = await call('anilist_discover_ui', {type: 'search', query: 'x'});
