@@ -25,6 +25,7 @@
   "include": [
     "src/**/*",
     "scripts/**/*.ts",
+    "test-plan/**/*",
     "e2e/**/*",
     "vitest.config.ts"
   ]

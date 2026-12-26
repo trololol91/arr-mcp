@@ -21,6 +21,8 @@ docs/ARCHITECTURE.md (layout, sign-in, notes per service) first.
 - Every change comes with tests, next to the module as `*.spec.ts`. Coverage stays at 80% or more. A bug fix gets a test
   at the lowest level that catches it.
 - The end-to-end suite covers main flows only, against the stand-ins in `e2e/fakes.ts`; never real services.
+- `test-plan/` lists every tool, input and page control with its test cases. A change to a tool or a page also updates its
+  test cases there: add what is new, and name the test that covers it if there is one.
 - Pages in `ui/` call tools through `ui/call-tool.ts`, which turns a failed call into an error, and escape every text
   they put into HTML.
 - Dependencies are exact versions with a lockfile; images are pinned by digest, GitHub actions by commit. Update on
