@@ -169,6 +169,8 @@ scripts/e2e.sh --no-docker   # the same tests without the image, for a machine w
 Without Docker, the test server listens on port 3000 of all network interfaces for the seconds that the tests take. It has
 a random token and made-up data.
 
+[test-plan/](test-plan/README.md) lists every tool and input with its test cases, and has the reports of the runs by hand.
+
 Changes arrive as pull requests. Both jobs must pass and the owner must approve.
 
 ## Releases
