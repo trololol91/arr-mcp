@@ -10,13 +10,13 @@ import type {ConnectionStore, Registration, Tokens} from './connection-store.js'
 
 const disk = vi.hoisted(() => ({broken: undefined as 'file' | 'folder' | 'permission' | undefined}));
 
-// Not with permissions: those don't stop root.
+// Not with permissions: those don't stop root. Nothing is really flushed: a test can save hundreds
+// of times, and on a busy disk that takes longer than Vitest waits.
 vi.mock('node:fs', async (original) => {
     const fs = await original<typeof nodeFs>();
     const fsyncSync = (fd: number): void => {
         const kind = fs.fstatSync(fd).isDirectory() ? 'folder' : 'file';
         if (disk.broken === kind) throw new Error('made-up disk error');
-        fs.fsyncSync(fd);
     };
     const readFileSync = (path: string, encoding: 'utf-8'): string => {
         if (disk.broken === 'permission') throw Object.assign(new Error('no access'), {code: 'EACCES'});
