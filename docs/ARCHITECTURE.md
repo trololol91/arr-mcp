@@ -46,6 +46,7 @@ ui/
   tmdb-discover/        Discovery card grid for TMDB (trending/popular/upcoming/airing/top rated)
     index.html
     main.ts             Poster cards, Request button, Load more pagination
+    sort.ts             The sort buttons of each list
   anilist/              Anime browser card grid (trending/popular/seasonal/search)
     index.html
     main.ts             Cover art cards, score badges, Request via Seerr button

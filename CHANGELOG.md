@@ -9,6 +9,9 @@ renames that heading to the version and starts a new one. Put what someone must 
 - On a phone, the pages with Sonarr and Radarr releases fit the screen: each release shows its details below the title,
   with "Grab" next to them. Before, the "Grab" buttons were off the screen. In a wider window that is still too narrow for
   the whole table, long group and indexer names wrap instead of pushing "Grab" out (#46).
+- On the TMDB page, the active sort button is the order that the list has. Upcoming movies start with the new button
+  "Soonest"; before, "Popular" was marked there and did nothing. For shows, "Newest" asks TMDB for the newest first air
+  date; before, it sent an order that exists for movies only (#40).
 
 ## 0.3.0
 

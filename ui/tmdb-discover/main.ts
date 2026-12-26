@@ -1,6 +1,7 @@
 import {App, PostMessageTransport} from '@modelcontextprotocol/ext-apps';
 
 import {callTool, readResult} from '../call-tool.js';
+import {sortOptions} from './sort.js';
 
 interface DiscoverItem {
     mid: number;
@@ -16,6 +17,7 @@ interface PageData {
     type: string;
     page: number;
     totalPages: number;
+    sort?: string;
     items: DiscoverItem[];
 }
 
@@ -174,22 +176,13 @@ let currentType = '';
 let currentPage = 1;
 let totalPages = 1;
 let currentFilters: Record<string, unknown> = {};
+let currentSort: string | undefined;
 let grid: HTMLElement | null = null;
-
-const SORT_OPTIONS = [
-    {label: 'Popular', value: 'popularity.desc'},
-    {label: 'Top Rated', value: 'vote_average.desc'},
-    {label: 'Newest', value: 'primary_release_date.desc'}
-];
-
-const currentSortValue = (): string => {
-    return (currentFilters.sort_by as string | undefined) ?? 'popularity.desc';
-};
 
 const initGrid = (): void => {
     const supportsFilters = !['trending', 'trending_day', 'trending_movies', 'trending_movies_day', 'trending_tv', 'trending_tv_day', 'top_rated_movies', 'top_rated_tv'].includes(currentType);
-    const sortBtns = SORT_OPTIONS.map((o) =>
-        `<button class="sort-btn${currentSortValue() === o.value ? ' active' : ''}" data-sort="${o.value}">${o.label}</button>`
+    const sortBtns = sortOptions(currentType).map((o) =>
+        `<button class="sort-btn${currentSort === o.value ? ' active' : ''}" data-sort="${o.value}">${o.label}</button>`
     ).join('');
     const strArr = (key: string): string =>
         escHtml(((currentFilters[key] as string[] | undefined) ?? []).join(', '));
@@ -231,8 +224,9 @@ const initGrid = (): void => {
     if (supportsFilters) {
         document.querySelectorAll<HTMLButtonElement>('button.sort-btn').forEach((btn) => {
             btn.addEventListener('click', () => {
-                if (btn.dataset.sort === currentSortValue()) return;
-                currentFilters.sort_by = btn.dataset.sort;
+                if (btn.dataset.sort === currentSort) return;
+                currentSort = btn.dataset.sort;
+                currentFilters.sort_by = currentSort;
                 document.querySelectorAll('button.sort-btn').forEach((b) => b.classList.remove('active'));
                 btn.classList.add('active');
                 void refetchFiltered();
@@ -320,6 +314,7 @@ app.ontoolresult = (params) => {
         currentType = data.type;
         currentPage = data.page;
         totalPages = data.totalPages;
+        currentSort = data.sort;
         initGrid();
         renderCards(data.items, grid!);
         updateFooter();

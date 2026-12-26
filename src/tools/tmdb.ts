@@ -150,11 +150,13 @@ const trimTmdbDiscoverPage = (
     raw: TmdbDiscoverRaw,
     type: string,
     inferMt: (r: Record<string, unknown>) => 'm' | 't',
-    statusMap: Map<number, number>
+    statusMap: Map<number, number>,
+    sort?: string
 ): DiscoverPage => ({
     type,
     page: raw.page,
     totalPages: raw.total_pages,
+    sort,
     items: raw.results.slice(0, 10).map((r) => ({
         mid: r.id,
         mt: inferMt(r),
@@ -201,7 +203,7 @@ export const fetchTmdbDiscoverPage = async (
         tmdbGet(cfg.url, params) as Promise<TmdbDiscoverRaw>,
         buildStatusMap()
     ]);
-    return trimTmdbDiscoverPage(raw, type, cfg.inferMt, statusMap);
+    return trimTmdbDiscoverPage(raw, type, cfg.inferMt, statusMap, params.sort_by);
 };
 
 type TmdbRawResult = Record<string, unknown>;

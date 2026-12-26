@@ -91,6 +91,23 @@ for (const [size, viewport] of Object.entries(sizes)) test.describe(size, () => 
         await expect(ui.locator('.card .title')).toHaveText(['Filtered']);
     });
 
+    test('TMDB: the active sort button is the order of the list', async ({page}) => {
+        const {ui, calls} = await openUi(page, client, 'tmdb_discover_ui', {type: 'upcoming'});
+        const active = ui.locator('.sort-btn.active');
+        await expect(active).toHaveText(['Soonest']);
+        for (const [name, sort] of [
+            ['Popular', 'popularity.desc'], ['Soonest', 'primary_release_date.asc']
+        ] as const) {
+            await ui.getByRole('button', {name}).click();
+            await expect(active).toHaveText([name]);
+            await expect.poll(() => calls).toContain(
+                `tmdb_discover_page {"type":"upcoming","page":1,"sort_by":"${sort}"}`
+            );
+        }
+        await expect(ui.locator('.card')).toHaveCount(3);
+        expect(await offScreen(page, ui)).toEqual([]);
+    });
+
     test('AniList: look closer, request, page and sort', async ({page}) => {
         const {ui, calls} = await openUi(page, client, 'anilist_discover_ui', {type: 'trending'});
         const titles = ui.locator('.card .title');

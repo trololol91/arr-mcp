@@ -16,5 +16,7 @@ export interface DiscoverPage {
     type: string;
     page: number;
     totalPages: number;
+    /** The order that TMDB was asked for; missing for lists with an order of their own. */
+    sort?: string;
     items: Record<string, unknown>[];
 }
