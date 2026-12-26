@@ -255,14 +255,15 @@ export const sonarrTools: ToolModule[] = [
     },
     {
         name: 'sonarr_remove_series',
-        description: 'Remove or unmonitor a series or season. To change monitoring without deleting: provide monitor preset (all/first/latest/none), or seasonNumber with monitor=all or monitor=none (no other preset works for one season). To delete files for a season: provide seasonNumber. To fully remove the series: provide neither monitor nor seasonNumber.',
+        description: 'Remove or unmonitor a series or season. To change monitoring without deleting: provide monitor preset (all/first/latest/none), or seasonNumber with monitor=all or monitor=none (no other preset works for one season). To delete files for a season: provide seasonNumber. To remove the whole series from Sonarr: provide removeSeries=true, without monitor and seasonNumber; its files are deleted only with deleteFiles=true. A call without monitor, seasonNumber and removeSeries is refused.',
         inputSchema: {
             type: 'object',
             properties: {
                 seriesId: {type: 'number', description: 'Series id from sonarr_find_series'},
                 monitor: {type: 'string', description: 'New monitor preset: all, first, latest, none. With seasonNumber only all or none. Updates monitoring without deleting anything.'},
                 seasonNumber: {type: 'number', description: 'Target a specific season. Combined with monitor=all: monitors the season, which has an effect only when the series itself is monitored (sonarr_update_series). With monitor=none: unmonitors it. Without monitor: deletes the season\'s files.'},
-                deleteFiles: {type: 'boolean', description: 'Delete media files from disk when removing a season or series (default: true)'}
+                removeSeries: {type: 'boolean', description: 'true removes the whole series from Sonarr. Not together with monitor or seasonNumber.'},
+                deleteFiles: {type: 'boolean', description: 'Delete media files from disk. With removeSeries the default is false: the files are kept. With seasonNumber the default is true.'}
             },
             required: ['seriesId']
         },
@@ -270,7 +271,18 @@ export const sonarrTools: ToolModule[] = [
             const seriesId = args.seriesId as number;
             const monitor = args.monitor as string | undefined;
             const seasonNumber = args.seasonNumber as number | undefined;
-            const deleteFiles = (args.deleteFiles as boolean | undefined) ?? true;
+            const removeSeries = args.removeSeries === true;
+            // By default only a season's files are deleted: such a call does nothing else
+            const deleteFiles = (args.deleteFiles as boolean | undefined) ?? !removeSeries;
+
+            const partial = monitor !== undefined || seasonNumber !== undefined;
+            if (removeSeries && partial) {
+                throw new Error('removeSeries removes the whole series, so it can\'t be used with monitor or seasonNumber');
+            }
+            if (!removeSeries && !partial) {
+                throw new Error('nothing to do: give monitor to change the monitoring, seasonNumber to delete the files of a season, '
+                    + 'or removeSeries=true to remove the whole series (with deleteFiles=true also its files)');
+            }
 
             if (seasonNumber === undefined) checkMonitor(monitor, UPDATE_PRESETS);
             else checkMonitor(monitor, SEASON_PRESETS, 'with a seasonNumber, ');

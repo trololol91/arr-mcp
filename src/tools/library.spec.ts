@@ -178,9 +178,31 @@ describe('sonarr_remove_series', () => {
         expect(descriptions).toContain('only when the series itself is monitored');
     });
 
-    it('removes the whole series, keeping the files when asked', async () => {
+    it.each([[{}, false], [{deleteFiles: false}, false], [{deleteFiles: true}, true]])('removes the whole series with removeSeries and %j', async (more, deleted) => {
         const calls = fakeFetch({'DELETE /api/v3/series/9': null});
-        await run('sonarr_remove_series', {seriesId: 9, deleteFiles: false});
-        expect(calls[0]?.path).toBe('/api/v3/series/9?deleteFiles=false&addImportListExclusion=false');
+        await run('sonarr_remove_series', {seriesId: 9, removeSeries: true, ...more});
+        expect(calls.map((c) => c.path)).toEqual([`/api/v3/series/9?deleteFiles=${deleted}&addImportListExclusion=false`]);
+    });
+
+    it.each([{}, {removeSeries: false}, {deleteFiles: true}, {deleteFiles: false}])('refuses a call that does not say what to do before any request, with %j', async (more) => {
+        const calls = fakeFetch({'DELETE /api/v3/series/9': null});
+        await expect(run('sonarr_remove_series', {seriesId: 9, ...more})).rejects.toThrow(
+            /monitor .*seasonNumber .*removeSeries=true .*deleteFiles=true/
+        );
+        expect(calls).toEqual([]);
+    });
+
+    it.each([{monitor: 'none'}, {monitor: 'nonee'}, {seasonNumber: 0}, {monitor: 'none', seasonNumber: 2}])('refuses removeSeries with %j before any request', async (more) => {
+        const calls = fakeFetch({});
+        await expect(run('sonarr_remove_series', {seriesId: 9, removeSeries: true, ...more})).rejects.toThrow(
+            'can\'t be used with monitor or seasonNumber'
+        );
+        expect(calls).toEqual([]);
+    });
+
+    it('describes how to remove the whole series and its files', () => {
+        const tool = sonarrTools.find((t) => t.name === 'sonarr_remove_series');
+        expect(tool?.description).toContain('provide removeSeries=true');
+        expect(tool?.description).toContain('deleted only with deleteFiles=true');
     });
 });
