@@ -6,6 +6,10 @@ renames that heading to the version and starts a new one. Put what someone must 
 
 ## Unreleased
 
+- On a phone, the pages with Sonarr and Radarr releases fit the screen: each release shows its details below the title,
+  with "Grab" next to them. Before, the "Grab" buttons were off the screen. In a wider window that is still too narrow for
+  the whole table, long group and indexer names wrap instead of pushing "Grab" out (#46).
+
 ## 0.3.0
 
 ### Upgrade notes
