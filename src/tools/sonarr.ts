@@ -275,9 +275,6 @@ export const sonarrTools: ToolModule[] = [
             // By default only a season's files are deleted: such a call does nothing else
             const deleteFiles = (args.deleteFiles as boolean | undefined) ?? !removeSeries;
 
-            if (seasonNumber === undefined) checkMonitor(monitor, UPDATE_PRESETS);
-            else checkMonitor(monitor, SEASON_PRESETS, 'with a seasonNumber, ');
-
             const partial = monitor !== undefined || seasonNumber !== undefined;
             if (removeSeries && partial) {
                 throw new Error('removeSeries removes the whole series, so it can\'t be used with monitor or seasonNumber');
@@ -286,6 +283,9 @@ export const sonarrTools: ToolModule[] = [
                 throw new Error('nothing to do: give monitor to change the monitoring, seasonNumber to delete the files of a season, '
                     + 'or removeSeries=true to remove the whole series (with deleteFiles=true also its files)');
             }
+
+            if (seasonNumber === undefined) checkMonitor(monitor, UPDATE_PRESETS);
+            else checkMonitor(monitor, SEASON_PRESETS, 'with a seasonNumber, ');
 
             if (monitor !== undefined) {
                 // Update monitoring — fetch series, patch seasons/monitored, PUT back

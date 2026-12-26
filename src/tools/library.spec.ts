@@ -192,7 +192,7 @@ describe('sonarr_remove_series', () => {
         expect(calls).toEqual([]);
     });
 
-    it.each([{monitor: 'none'}, {seasonNumber: 0}, {monitor: 'none', seasonNumber: 2}])('refuses removeSeries with %j before any request', async (more) => {
+    it.each([{monitor: 'none'}, {monitor: 'nonee'}, {seasonNumber: 0}, {monitor: 'none', seasonNumber: 2}])('refuses removeSeries with %j before any request', async (more) => {
         const calls = fakeFetch({});
         await expect(run('sonarr_remove_series', {seriesId: 9, removeSeries: true, ...more})).rejects.toThrow(
             'can\'t be used with monitor or seasonNumber'
