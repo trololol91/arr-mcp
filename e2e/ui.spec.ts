@@ -158,7 +158,7 @@ for (const [size, viewport] of Object.entries(sizes)) test.describe(size, () => 
         expect(asked()).toHaveLength(2);
 
         await newest.click();
-        // Calls arrive in the order they are sent: after this one, one of the click is there too.
+        // Calls arrive in the order they are sent: one from that click would be there before this.
         await ui.getByRole('button', {name: 'Ratings'}).click();
         await expect(ui.getByText('No ratings')).toBeVisible();
         expect(asked()).toHaveLength(2);
