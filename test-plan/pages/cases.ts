@@ -340,7 +340,10 @@ const refusedTwice = async (
 };
 const once = async (c: Checks, view: View, control: string, route: string): Promise<void> => {
     // Not dblclick(): the button gets smaller at the first click, so the second could miss it.
-    await view.get(control).first().evaluate('(button) => { button.click(); button.click(); }');
+    await view.get(control).first().evaluate((button: {click: () => void}) => {
+        button.click();
+        button.click();
+    });
     await view.page.waitForTimeout(500);
     c.equal(`number of ${route}`,
         received().filter((r) => `${r.method} ${r.path}` === route).length, 1);
