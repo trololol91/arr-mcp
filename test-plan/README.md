@@ -25,7 +25,7 @@ Each area has a `plan.md` and a `report-YYYY-MM-DD.md` for each run that is wort
   that is a finding. Only the owner changes the expected result to match the app.
 - A test case that an automated test covers names that test instead of steps.
 - One that can't run now stays in the plan, marked `**SKIPPED**`, with the reason.
-- A change to a tool or a page also updates its test cases, in the same pull request.
+- A change to a tool, or to a page once its plan is there, also updates its test cases, in the same pull request.
 
 ## Run the tools
 
@@ -42,6 +42,8 @@ through the plan. At the end it stops what it started and removes the data. It t
   anything without the token.
 - The stand-in on port 4001 gives the answers that a test case needs, such as an empty list. The rest goes on to
   `e2e/fakes.ts`, the stand-ins of the end-to-end tests.
+- The script has no unit tests. TC-01 checks how it reads the plan instead: every tool, every input, every named test file.
+  A test case that it can't match to a test or a function fails.
 - The results are in `test-results/tools/results.md`, which git ignores. It ends with an error when a test case fails.
 
 ## Write a report

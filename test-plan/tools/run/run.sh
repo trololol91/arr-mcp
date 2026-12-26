@@ -26,6 +26,8 @@ node -e '
 SETTINGS=$(grep -v '^#' e2e/app-settings | sed 's|^\([A-Z]*_URL\)=http://127\.0\.0\.1:4000/|\1=http://127.0.0.1:4001/|')
 for setting in $SETTINGS; do
     case "$setting" in
+        *_URL=http://127.0.0.1:4000*)
+            echo "test-plan: $setting goes past the stand-in of this run" >&2; exit 1 ;;
         *_URL=http://127.0.0.1:[0-9]*) ;;
         *_URL=*) echo "test-plan: $setting is not an address of this computer" >&2; exit 1 ;;
     esac
@@ -83,5 +85,6 @@ APP=$!
 echo "== test cases"
 status=0
 MCP_AUTH_TOKEN="$TOKEN" E2E_STATE="$TMP" "$NODE" test-plan/tools/run/cases.ts "$OUT" || status=$?
-[ "$status" -lt 2 ] || tail -n 20 "$TMP/fakes.log" "$TMP/app.log" >&2
+# Without results it was not a test case that failed, but the run itself.
+[ -s "$OUT/results.md" ] || tail -n 20 "$TMP/fakes.log" "$TMP/app.log" >&2
 exit "$status"

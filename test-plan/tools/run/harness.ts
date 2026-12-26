@@ -115,6 +115,8 @@ export interface PlannedCase {
 }
 export interface Plan {
     cases: PlannedCase[];
+    /** How often a row of a test case has the name of a test file, whatever comes after it. */
+    mentions: number;
     /** For each tool its inputs, with the test cases that have them as subject. '' is the tool. */
     inventory: Map<string, Map<string, string[]>>;
 }
@@ -124,11 +126,12 @@ const cells = (line: string): string[] =>
 
 /** Reads the tables of plan.md: rows that start with a number or with the name of a tool. */
 export const readPlan = (file: string): Plan => {
-    const plan: Plan = {cases: [], inventory: new Map()};
+    const plan: Plan = {cases: [], mentions: 0, inventory: new Map()};
     for (const line of readFileSync(file, 'utf-8').split('\n')) {
         const [first = '', second = '', ...rest] = cells(line);
         if (/^TC-\d+$/.test(first)) {
             const text = rest.join(' ');
+            plan.mentions += text.split('.spec.ts').length - 1;
             const tests = [...text.matchAll(/`([\w./-]+\.spec\.ts)`: "(.+?)"(?=, `|$)/g)]
                 .map(([, name = '', title = '']) => ({file: name, name: title}));
             plan.cases.push({

@@ -74,14 +74,15 @@ const refusedOrPassedOn = async (
     where: (r: Request) => unknown
 ): Promise<string> => {
     standIn(routes);
-    const {isError} = await call(name, args);
-    if (isError && writes().length === 0) {
-        c.ok(true, '');
-        return 'refused';
-    }
-    c.ok(received().some((r) => where(r) === word),
-        `${name} neither refuses "${word}" nor passes it on: ${lastAsked()}`);
-    return 'passed on';
+    const {isError, text} = await call(name, args);
+    const passedOn = received().some((r) => where(r) === word);
+    // Another error, such as an answer that is missing here, is no refusal: that names the input.
+    const input = Object.keys(args).find((k) => args[k] === word) ?? word;
+    const refusal = isError && !passedOn && writes().length === 0 && text.includes(input);
+    c.ok(refusal || (passedOn && !isError),
+        `${name} neither refuses "${word}" nor passes it on: `
+        + (isError ? text : lastAsked()));
+    return refusal ? 'refused' : 'passed on';
 };
 /** An empty list must arrive as it is. */
 const empty = async (
@@ -265,6 +266,8 @@ const cases: Record<string, (c: Checks) => Promise<string | undefined>> = {
     'TC-01': async (c) => {
         const known = new Set(plan.cases.map(({id}) => id));
         c.equal('test cases with the same number', plan.cases.length, known.size);
+        c.equal('unit tests that the plan names',
+            plan.cases.flatMap(({tests}) => tests).length, plan.mentions);
         c.equal('tools', [...plan.inventory.keys()].sort(), tools.map((t) => t.name).sort());
         let inputs = 0;
         for (const tool of tools) {
