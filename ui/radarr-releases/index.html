@@ -41,6 +41,7 @@
     tr:hover td { background: var(--bg2); }
     .title { max-width: 260px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .muted { color: var(--text2); }
+    td:nth-child(5), td:nth-child(6) { overflow-wrap: anywhere; }   /* long names must not push Grab off the page */
     .proto-badge { display: inline-block; padding: 1px 5px; border-radius: 3px; font-size: 10px; font-weight: 600; text-transform: uppercase; }
     .proto-torrent { background: #fef9c3; color: #713f12; }
     .proto-usenet { background: #dbeafe; color: #1e40af; }

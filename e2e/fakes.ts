@@ -15,7 +15,11 @@ const release = (guid: string, more: object = {}): object => ({
 });
 const releases = [
     release('good'),
-    release('refused'),
+    release('refused', {
+        title: 'Release refused.The.Long.Name.Of.A.Show.S01E01.1080p.WEB-DL.DDP5.1.H.264-GROUP',
+        releaseGroup: 'LongReleaseGroupName', indexer: 'SomeIndexerWithALongName (Usenet)',
+        size: 64_424_509_440, seeders: 12_345, quality: {quality: {name: 'Bluray-1080p Remux'}}
+    }),
     release('markup', {title: '<img src=x onerror="document.title=1">', protocol: 'usenet'}),
     release('hidden', {rejected: true, rejections: ['blocklisted']})
 ];
