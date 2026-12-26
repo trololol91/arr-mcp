@@ -119,6 +119,7 @@ describe('sonarr_remove_series', () => {
     it('changes one season', async () => {
         await expect(put({monitor: 'none', seasonNumber: 2})).resolves.toEqual({monitored: true, seasons: [false, false, false, false]});
         await expect(put({monitor: 'all', seasonNumber: 1})).resolves.toEqual({monitored: true, seasons: [false, true, true, false]});
+        await expect(put({monitor: 'all', seasonNumber: 0})).resolves.toEqual({monitored: true, seasons: [true, false, true, false]});
     });
 
     it.each([
