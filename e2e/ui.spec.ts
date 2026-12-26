@@ -121,6 +121,9 @@ for (const [size, viewport] of Object.entries(sizes)) test.describe(size, () => 
             const {ui} = await openUi(page, client, name, args);
             await expect(ui.getByRole('button', {name: first}).first()).toBeAttached();
             expect(await offScreen(page, ui)).toEqual([]);
+            if (size === 'desktop') return;
+            await page.setViewportSize({width: 320, height: 844});   // the narrowest phones
+            await expect.poll(() => offScreen(page, ui)).toEqual([]);
         });
     }
 });
