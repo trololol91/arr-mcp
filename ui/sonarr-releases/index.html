@@ -52,6 +52,7 @@
     .grab-ok { color: var(--success); font-size: 12px; }
     .grab-err { color: var(--error); font-size: 12px; }
     #count { color: var(--text2); margin-bottom: 8px; }
+    .label { display: none; }
     /* Too narrow for the table: the title gets its own line, and the rest wraps below it. */
     @media (max-width: 700px) {
       table, tbody { display: block; }
@@ -61,9 +62,7 @@
       td { padding: 0; border: none; overflow-wrap: anywhere; }
       tr:hover td { background: none; }
       .title { flex: 0 0 100%; max-width: none; white-space: normal; }
-      td:nth-child(4)::before { content: 'Seeds: '; }
-      td:nth-child(5)::before { content: 'Group: '; }
-      td:nth-child(6)::before { content: 'Indexer: '; }
+      .label { display: inline; }
       td:last-child { margin-left: auto; }
     }
   </style>

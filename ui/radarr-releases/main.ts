@@ -48,9 +48,9 @@ const renderTable = (releases: Release[]): void => {
             <td class="title" title="${escHtml(r.t)}">${escHtml(r.t)}</td>
             <td>${escHtml(r.q)}</td>
             <td>${fmtSize(r.s)}</td>
-            <td class="muted">${seeds}</td>
-            <td class="muted">${escHtml(r.rg ?? '?')}</td>
-            <td class="muted">${escHtml(r.idx ?? '?')}</td>
+            <td class="muted"><span class="label">Seeds: </span>${seeds}</td>
+            <td class="muted"><span class="label">Group: </span>${escHtml(r.rg ?? '?')}</td>
+            <td class="muted"><span class="label">Indexer: </span>${escHtml(r.idx ?? '?')}</td>
             <td>${proto}</td>
             <td><button class="grab" data-idx="${i}">Grab</button></td>
         </tr>`;

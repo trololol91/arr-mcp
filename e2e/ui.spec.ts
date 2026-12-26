@@ -22,6 +22,12 @@ for (const [size, viewport] of Object.entries(sizes)) test.describe(size, () => 
             const row = (text: string) => ui.getByRole('row').filter({hasText: text});
             await expect(row('Release good')).toContainText('2.00 GB');
             await expect(row('Release hidden')).toHaveCount(0);
+            // The table's headings are hidden on a phone, so there the values have labels.
+            for (const [label, value] of [['Seeds: ', '12'], ['Group: ', 'GRP'], ['Indexer: ', 'Index']]) {
+                const text = size === 'phone' ? `${label}${value}` : value;
+                await expect(row('Release good').getByRole('cell').filter({hasText: label}))
+                    .toHaveText(text ?? '', {useInnerText: true});
+            }
             await expect(row('<img src=x')).toContainText('NZB');   // a title is text, never markup
 
             await row('Release good').getByRole('button', {name: 'Grab'}).click();
