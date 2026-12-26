@@ -6,6 +6,11 @@ renames that heading to the version and starts a new one. Put what someone must 
 
 ## Unreleased
 
+### Changes
+
+- The release pages fit on a phone: each release is a small block with its "Grab" button, instead of a row of a table that
+  is wider than the screen (#46).
+
 ## 0.3.0
 
 ### Upgrade notes

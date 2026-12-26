@@ -118,8 +118,6 @@ for (const [size, viewport] of Object.entries(sizes)) test.describe(size, () => 
         ['anilist_discover_ui', {type: 'trending'}, 'Request']
     ] as const) {
         test(`${name}: no button needs scrolling sideways`, async ({page}) => {
-            // A known bug. This turns red once it is fixed: remove the line then.
-            test.fail(size === 'phone' && first === 'Grab', 'issue #46');
             const {ui} = await openUi(page, client, name, args);
             await expect(ui.getByRole('button', {name: first}).first()).toBeAttached();
             expect(await offScreen(page, ui)).toEqual([]);

@@ -52,6 +52,20 @@
     .grab-ok { color: var(--success); font-size: 12px; }
     .grab-err { color: var(--error); font-size: 12px; }
     #count { color: var(--text2); margin-bottom: 8px; }
+    /* Too narrow for the table: the title gets its own line, and the rest wraps below it. */
+    @media (max-width: 700px) {
+      table, tbody { display: block; }
+      thead { display: none; }
+      tr { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+      tr:last-child { border-bottom: none; }
+      td { padding: 0; border: none; overflow-wrap: anywhere; }
+      tr:hover td { background: none; }
+      .title { flex: 0 0 100%; max-width: none; white-space: normal; }
+      td:nth-child(4)::before { content: 'Seeds: '; }
+      td:nth-child(5)::before { content: 'Group: '; }
+      td:nth-child(6)::before { content: 'Indexer: '; }
+      td:last-child { margin-left: auto; }
+    }
   </style>
 </head>
 <body></body>
