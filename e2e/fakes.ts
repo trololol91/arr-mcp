@@ -15,7 +15,7 @@ const release = (guid: string, more: object = {}): object => ({
 });
 const releases = [
     release('good'),
-    release('refused'),
+    release('refused', {title: `Release refused.${'Long.Name.'.repeat(12)}1080p.WEB-DL-GRP`}),
     release('markup', {title: '<img src=x onerror="document.title=1">', protocol: 'usenet'}),
     release('hidden', {rejected: true, rejections: ['blocklisted']})
 ];

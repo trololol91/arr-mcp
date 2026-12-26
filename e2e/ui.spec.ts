@@ -22,6 +22,12 @@ for (const [size, viewport] of Object.entries(sizes)) test.describe(size, () => 
             const row = (text: string) => ui.getByRole('row').filter({hasText: text});
             await expect(row('Release good')).toContainText('2.00 GB');
             await expect(row('Release hidden')).toHaveCount(0);
+            // The table's headings are hidden on a phone, so there the values have labels.
+            for (const [label, value] of [['Seeds: ', '12'], ['Group: ', 'GRP'], ['Indexer: ', 'Index']]) {
+                const text = size === 'phone' ? `${label}${value}` : value;
+                await expect(row('Release good').getByRole('cell').filter({hasText: label}))
+                    .toHaveText(text ?? '', {useInnerText: true});
+            }
             await expect(row('<img src=x')).toContainText('NZB');   // a title is text, never markup
 
             await row('Release good').getByRole('button', {name: 'Grab'}).click();
@@ -118,11 +124,12 @@ for (const [size, viewport] of Object.entries(sizes)) test.describe(size, () => 
         ['anilist_discover_ui', {type: 'trending'}, 'Request']
     ] as const) {
         test(`${name}: no button needs scrolling sideways`, async ({page}) => {
-            // A known bug. This turns red once it is fixed: remove the line then.
-            test.fail(size === 'phone' && first === 'Grab', 'issue #46');
             const {ui} = await openUi(page, client, name, args);
             await expect(ui.getByRole('button', {name: first}).first()).toBeAttached();
             expect(await offScreen(page, ui)).toEqual([]);
+            if (size === 'desktop') return;
+            await page.setViewportSize({width: 320, height: 844});   // the narrowest phones
+            await expect.poll(() => offScreen(page, ui)).toEqual([]);
         });
     }
 });
