@@ -52,6 +52,20 @@
     .grab-ok { color: var(--success); font-size: 12px; }
     .grab-err { color: var(--error); font-size: 12px; }
     #count { color: var(--text2); margin-bottom: 8px; }
+    /* Too narrow for the table: each release has its title on top, the details below and Grab at the right. */
+    @media (max-width: 680px) {
+      table, tbody { display: block; }
+      thead { display: none; }
+      tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) fit-content(40%); gap: 4px 8px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+      tr:last-child { border-bottom: none; }
+      tr:hover { background: var(--bg2); }
+      td { padding: 0; border-bottom: none; overflow-wrap: anywhere; }
+      .title { grid-column: 1 / -1; max-width: none; font-weight: 600; }
+      td:last-child { grid-area: 2 / 4 / span 2; align-self: center; text-align: right; }
+      td:nth-child(4)::before { content: 'Seeds: '; }
+      td:nth-child(5)::before { content: 'Group: '; }
+      td:nth-child(6)::before { content: 'Indexer: '; }
+    }
   </style>
 </head>
 <body></body>
