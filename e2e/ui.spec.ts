@@ -128,7 +128,9 @@ for (const [size, viewport] of Object.entries(sizes)) test.describe(size, () => 
         await expect(titles).toHaveText(['Newest show']);
         expect(calls).toHaveLength(3);
         await page.evaluate('release()');
-        await ui.locator('html').evaluate('new Promise((done) => setTimeout(done, 300))');
+        // Answers arrive in the order they are sent: after this one, the late ones are there too.
+        await ui.getByRole('button', {name: 'Ratings'}).click();
+        await expect(ui.getByText('No ratings')).toBeVisible();
         await expect(titles).toHaveText(['Newest show']);
         await expect(ui.locator('.sort-btn.active')).toHaveText(['Newest']);
     });
