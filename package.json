@@ -1,6 +1,6 @@
 {
     "name": "arr-mcp",
-    "version": "0.2.0",
+    "version": "0.3.0",
     "description": "MCP server for Sonarr, Radarr, Seerr, qBittorrent, TMDB and AniList",
     "license": "MIT",
     "repository": "github:trololol91/arr-mcp",
