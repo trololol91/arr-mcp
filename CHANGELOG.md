@@ -13,6 +13,8 @@ renames that heading to the version and starts a new one. Put what someone must 
   "Soonest"; before, "Popular" was marked there and did nothing. For shows, "Newest" asks TMDB for the newest first air
   date; before, it sent an order that exists for movies only. When you choose another order or filter while the
   page still loads, a late answer no longer replaces the list that you chose last (#40).
+- On the TMDB page, when an order can't be loaded, a click on its button tries again. Before, that click did nothing
+  (#75).
 
 ## 0.3.0
 
