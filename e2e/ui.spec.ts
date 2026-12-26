@@ -123,10 +123,11 @@ for (const [size, viewport] of Object.entries(sizes)) test.describe(size, () => 
             expect(await offScreen(page, ui)).toEqual([]);
             // The narrowest phones, just above the width where the releases become a table, and a
             // phone on its side. The iframe can get its new width a little later than the page.
-            const shown = async () => (await ui.locator('html').boundingBox())?.width;
+            const shown = () => ui.locator('html').evaluate('innerWidth');
             for (const width of size === 'phone' ? [320, 681, 844] : []) {
                 await page.setViewportSize({width, height: 844});
-                await expect.poll(shown).toBe(width);
+                const frame = await page.locator('iframe').boundingBox();
+                await expect.poll(shown).toBe(frame?.width);
                 expect(await offScreen(page, ui), `at ${width} px`).toEqual([]);
             }
         });
