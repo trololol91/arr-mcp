@@ -18,8 +18,8 @@ have to be changed.
 
 In TMDB pages that are already open in a chat, "Request" shows an error after the update. Open the page again.
 
-`sonarr_remove_series` refuses the `monitor` values `missing` and `existing`, and with a `seasonNumber` everything but
-`all` and `none` (#53). Change saved prompts that use them.
+`sonarr_remove_series` refuses the `monitor` values `future`, `missing` and `existing`, and with a `seasonNumber`
+everything but `all` and `none` (#53, #67). Change saved prompts that use them.
 
 ### Changes
 
@@ -66,6 +66,9 @@ In TMDB pages that are already open in a chat, "Request" shows an error after th
   success. With a `seasonNumber` it accepts only `all` and `none`; before, every value but `none` turned the season on.
   `sonarr_add_series` refuses an unknown `monitor` value and names the valid ones, and sends `first` and `latest`
   under the names that Sonarr has for them (#53).
+- `sonarr_remove_series` refuses the `monitor` value `future`, which turned every season off, also for episodes that had
+  not aired yet. With a `monitor` value and a `seasonNumber` that the series doesn't have, it fails and names the seasons
+  there are; before, nothing changed but it looked like a success (#67).
 
 ## 0.2.0
 

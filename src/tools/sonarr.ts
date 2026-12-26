@@ -6,8 +6,8 @@ import type {ToolModule} from './types.js';
 const ADD_PRESETS = ['all', 'future', 'missing', 'existing', 'first', 'latest', 'none'];
 // The presets that Sonarr has under another name
 const SONARR_PRESETS: Record<string, string> = {first: 'firstSeason', latest: 'latestSeason'};
-// No missing or existing: they depend on each episode's file, and only whole seasons are set here
-const UPDATE_PRESETS = ['all', 'future', 'first', 'latest', 'none'];
+// No future, missing or existing: they depend on each episode, and only whole seasons are set here
+const UPDATE_PRESETS = ['all', 'first', 'latest', 'none'];
 const SEASON_PRESETS = ['all', 'none'];
 
 const checkMonitor = (monitor: unknown, valid: string[], when = ''): void => {
@@ -255,12 +255,12 @@ export const sonarrTools: ToolModule[] = [
     },
     {
         name: 'sonarr_remove_series',
-        description: 'Remove or unmonitor a series or season. To change monitoring without deleting: provide monitor preset (all/future/first/latest/none), or seasonNumber with monitor=all or monitor=none (no other preset works for one season). To delete files for a season: provide seasonNumber. To fully remove the series: provide neither monitor nor seasonNumber.',
+        description: 'Remove or unmonitor a series or season. To change monitoring without deleting: provide monitor preset (all/first/latest/none), or seasonNumber with monitor=all or monitor=none (no other preset works for one season). To delete files for a season: provide seasonNumber. To fully remove the series: provide neither monitor nor seasonNumber.',
         inputSchema: {
             type: 'object',
             properties: {
                 seriesId: {type: 'number', description: 'Series id from sonarr_find_series'},
-                monitor: {type: 'string', description: 'New monitor preset: all, future, first, latest, none. future turns off every season that the series has now, also for episodes that have not aired yet. With seasonNumber only all or none. Updates monitoring without deleting anything.'},
+                monitor: {type: 'string', description: 'New monitor preset: all, first, latest, none. With seasonNumber only all or none. Updates monitoring without deleting anything.'},
                 seasonNumber: {type: 'number', description: 'Target a specific season. Combined with monitor=all: monitors the season, which has an effect only when the series itself is monitored (sonarr_update_series). With monitor=none: unmonitors it. Without monitor: deletes the season\'s files.'},
                 deleteFiles: {type: 'boolean', description: 'Delete media files from disk when removing a season or series (default: true)'}
             },
@@ -284,6 +284,11 @@ export const sonarrTools: ToolModule[] = [
                 }[];
 
                 if (seasonNumber !== undefined) {
+                    const known = seasons.map((s) => s.seasonNumber);
+                    if (!known.includes(seasonNumber)) {
+                        const others = known.length ? `only ${known.join(', ')}` : 'and no other seasons';
+                        throw new Error(`the series has no season ${JSON.stringify(seasonNumber)}, ${others}`);
+                    }
                     // Unmonitor/remonitor a specific season only
                     series.seasons = seasons.map((s) =>
                         s.seasonNumber === seasonNumber ? {...s, monitored: monitor !== 'none'} : s
@@ -298,7 +303,6 @@ export const sonarrTools: ToolModule[] = [
                             case 'none':     monitored = false; break;
                             case 'first':    monitored = s.seasonNumber === 1; break;
                             case 'latest':   monitored = s.seasonNumber === maxSeason; break;
-                            case 'future':   monitored = false; break;
                             default:         throw new Error(`unhandled monitor preset ${monitor}`);
                         }
                         return {...s, monitored};

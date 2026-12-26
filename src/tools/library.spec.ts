@@ -111,8 +111,7 @@ describe('sonarr_remove_series', () => {
         ['all', true, [true, true, true, true]],
         ['none', false, [false, false, false, false]],
         ['first', true, [false, true, false, false]],
-        ['latest', true, [false, false, false, true]],
-        ['future', true, [false, false, false, false]]
+        ['latest', true, [false, false, false, true]]
     ])('preset %s changes monitoring and deletes nothing', async (monitor, monitored, wanted) => {
         await expect(put({monitor})).resolves.toEqual({monitored, seasons: wanted});
     });
@@ -120,6 +119,16 @@ describe('sonarr_remove_series', () => {
     it('changes one season', async () => {
         await expect(put({monitor: 'none', seasonNumber: 2})).resolves.toEqual({monitored: true, seasons: [false, false, false, false]});
         await expect(put({monitor: 'all', seasonNumber: 1})).resolves.toEqual({monitored: true, seasons: [false, true, true, false]});
+    });
+
+    it.each([
+        ['all', 4, seasons, 'has no season 4, only 0, 1, 2, 3'],
+        ['none', 0, seasons.slice(1), 'has no season 0, only 1, 2, 3'],
+        ['none', 1, [], 'has no season 1, and no other seasons']
+    ])('refuses monitor %s for the unknown season %i and saves nothing', async (monitor, seasonNumber, has, message) => {
+        const calls = fakeFetch({'GET /api/v3/series/9': {...series, seasons: has}, 'PUT /api/v3/series/9': {}});
+        await expect(run('sonarr_remove_series', {seriesId: 9, monitor, seasonNumber})).rejects.toThrow(message);
+        expect(writes(calls)).toEqual([]);
     });
 
     it('deletes the files of one season only', async () => {
@@ -145,9 +154,9 @@ describe('sonarr_remove_series', () => {
         expect(writes(calls)).toEqual([]);
     });
 
-    it.each(['missing', 'existing', 'nonee', 'None', '', null])('refuses the monitor value %j before any request', async (monitor) => {
+    it.each(['future', 'missing', 'existing', 'nonee', 'None', '', null])('refuses the monitor value %j before any request', async (monitor) => {
         const calls = fakeFetch({'GET /api/v3/series/9': series, 'PUT /api/v3/series/9': {}});
-        const message = `monitor must be one of all, future, first, latest, none, got ${JSON.stringify(monitor)}`;
+        const message = `monitor must be one of all, first, latest, none, got ${JSON.stringify(monitor)}`;
         await expect(run('sonarr_remove_series', {seriesId: 9, monitor})).rejects.toThrow(message);
         expect(calls).toEqual([]);
     });
@@ -163,9 +172,8 @@ describe('sonarr_remove_series', () => {
     it('describes only the monitor values that it accepts', () => {
         const tool = sonarrTools.find((t) => t.name === 'sonarr_remove_series');
         const descriptions = JSON.stringify([tool?.description, tool?.inputSchema]);
-        expect(descriptions).not.toMatch(/missing|existing/);
+        expect(descriptions).not.toMatch(/future|missing|existing/);
         expect(descriptions).toContain('With seasonNumber only all or none');
-        expect(descriptions).toContain('future turns off every season');
         expect(descriptions).toContain('only when the series itself is monitored');
     });
 
