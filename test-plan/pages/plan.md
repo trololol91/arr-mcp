@@ -120,7 +120,7 @@ that a tool opens.
 | TC | Subject | Steps | Expected |
 | --- | --- | --- | --- |
 | TC-51 | Every sort button of every type | Open the four types, click each button | Asks for this order, keeps the season, year or query, and marks the button. The first one is the order that the list opened with |
-| TC-52 | The sort button that is already active | Click it | Nothing is loaded again |
+| TC-52 | The sort button that is already active | Click it when its list has loaded | Nothing is loaded again |
 | TC-56 | `whole text`: fails | Click it while AniList fails, and again when it works | The page says that it failed; then the whole text |
 | TC-57 | `request`: with an English title | Click it | Asks with both titles |
 | TC-58 | `request`: refused twice | As TC-36 | As TC-36 |
