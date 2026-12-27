@@ -52,6 +52,7 @@
     button.grab:disabled { opacity: 0.5; cursor: default; }
     .grab-ok { color: var(--success); font-size: 12px; }
     .grab-err { color: var(--error); font-size: 12px; margin-top: 4px; max-width: 240px; overflow-wrap: anywhere; }
+    [data-theme="dark"] .grab-err { color: #fca5a5; }   /* the usual red is hard to read on dark */
     #count { color: var(--text2); margin-bottom: 8px; }
     /* Too narrow for the table: each release has its title on top, the details below and Grab at the right.
        The reason of a failed grab goes below all of it. */

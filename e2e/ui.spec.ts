@@ -33,6 +33,12 @@ for (const [size, viewport] of Object.entries(sizes)) test.describe(size, () => 
             await row('Release refused').getByRole('button', {name: 'Grab'}).click();
             await expect(row('Release refused')).toContainText('Release is gone');
             await expect(row('Release refused')).not.toContainText('Grabbed');
+            // Again, and the service itself refuses again.
+            await row('Release refused').getByRole('button', {name: 'Grab'}).click();
+            const refused = `${app}_grab_release {"guid":"refused","indexerId":1}`;
+            await expect.poll(() => calls.filter((c) => c === refused)).toHaveLength(2);
+            await expect(row('Release refused')).toContainText('Release is gone');
+            await expect(row('Release refused').getByRole('button', {name: 'Grab'})).toBeEnabled();
         });
 
         test(`${app} releases: grab again after it failed`, async ({page}) => {
@@ -57,6 +63,12 @@ for (const [size, viewport] of Object.entries(sizes)) test.describe(size, () => 
             await expect(reason).toContainText('Failure 1 <b>xxx');
             await grab.click();
             await expect(reason).toHaveText(/^Failure 2 /);   // the only one: the first is gone
+            await expect(reason).toHaveCSS('color', red);
+            const theme = (name: string) =>
+                ui.locator('html').evaluate((html, value) => { html.dataset.theme = value; }, name);
+            await theme('dark');
+            await expect(reason).toHaveCSS('color', 'rgb(252, 165, 165)');
+            await theme('light');
             const right = async (): Promise<number> => {
                 const box = await reason.boundingBox();
                 return box ? box.x + box.width : Infinity;
