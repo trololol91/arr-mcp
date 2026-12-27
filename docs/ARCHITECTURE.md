@@ -57,6 +57,9 @@ e2e/
   server.spec.ts        Sign-in in a browser, refused clients, one call per service
   ui.spec.ts            Each page in a browser, at phone and desktop width
   replaced.spec.ts      A signed-in and a disconnected app after the container was replaced, on the same volume
+test-plan/              Test cases for every tool and input, how to run them, and reports
+  tools/plan.md         The test cases of the tools; the ones that a unit test covers name that test
+  tools/run/            run.sh starts the app with stand-ins and runs the others
 scripts/
   build-ui.ts           Bundles all 4 UI apps to single-file HTML (Vite)
   ci.sh                 The `checks` job: types, lint, unit tests, build, leak check
@@ -87,7 +90,8 @@ Regular tools are registered via `server.registerTool()` and appear in `ALL_TOOL
 3. For a UI app tool, use `registerAppTool()` in `server.ts` with a `z.strictObject()`, and update `TOOL_COUNT`.
 4. Add a row in `src/tools/all-tools.spec.ts`; the suite fails without one. It tests valid, wrong, missing and
    unknown arguments and a service that fails. A tool that does more than pass one request on also gets its own test.
-5. Update the counts above and in README.md.
+5. Add the tool and its inputs to `test-plan/tools/plan.md`; a run of that plan fails without them.
+6. Update the counts above and in README.md.
 
 ## Sign-in and requests
 

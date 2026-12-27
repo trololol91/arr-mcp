@@ -1,6 +1,15 @@
 import {qbtGet, qbtPost} from '../services/qbittorrent.js';
 import type {ToolModule} from './types.js';
 
+// qBittorrent takes "all" for every torrent and "|" between several, and ignores a hash that it
+// doesn't know. The 40 characters are also right for version 2 torrents: it knows those by the
+// first 40 of their 64, which is the "hash" in its list.
+const oneHash = (hash: unknown): string => {
+    if (typeof hash === 'string' && /^[0-9a-f]{40}$/i.test(hash)) return hash;
+    throw new Error('hash must be the "hash" of one torrent from qbt_list_torrents (40 hexadecimal characters), '
+        + `got ${JSON.stringify(hash)}`);
+};
+
 export const qbtTools: ToolModule[] = [
     {
         name: 'qbt_list_torrents',
@@ -25,14 +34,14 @@ export const qbtTools: ToolModule[] = [
         inputSchema: {
             type: 'object',
             properties: {
-                hash: {type: 'string', description: 'Torrent hash from qbt_list_torrents'},
+                hash: {type: 'string', description: 'The "hash" of one torrent from qbt_list_torrents (40 hexadecimal characters)'},
                 deleteFiles: {type: 'boolean', description: 'Also delete downloaded files from disk (default: false)'}
             },
             required: ['hash']
         },
         handle: async (args) => {
             const params = new URLSearchParams({
-                hashes: String(args.hash),
+                hashes: oneHash(args.hash),
                 deleteFiles: String((args.deleteFiles as boolean | undefined) ?? false)
             });
             return qbtPost('/api/v2/torrents/delete', params);
