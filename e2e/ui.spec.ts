@@ -239,6 +239,70 @@ for (const [size, viewport] of Object.entries(sizes)) test.describe(size, () => 
         await expect(titles).toHaveText(['Anime 7', 'Anime 3']);
     });
 
+    test('AniList: a late answer never replaces the order that was chosen last', async ({page}) => {
+        const {ui} = await openUi(page, client, 'anilist_discover_ui', {type: 'trending'});
+        const titles = ui.locator('.card .title');
+        await expect(titles).toHaveText(['Anime 3', 'Anime 7']);
+        // Holds every answer back but the one for "Title". The one for "Episodes" is a failure.
+        await page.evaluate(`{
+            const call = window.callTool;
+            const held = new Promise((done) => { window.release = done; });
+            window.late = 0;
+            window.callTool = async (name, args) => {
+                const answer = await call(name, args);
+                if (name !== 'anilist_ui_page' || args.sort === 'title') return answer;
+                window.late += 1;
+                await held;
+                if (args.sort !== 'ep-desc') return answer;
+                return {isError: true, content: [{type: 'text', text: 'AniList is away'}]};
+            };
+        }`);
+        for (const name of ['Load more', 'Score ↑', 'Episodes ↓', 'Title']) {
+            await ui.getByRole('button', {name}).click();
+        }
+        await expect(titles).toHaveText(['Anime 8']);
+        await expect.poll(() => page.evaluate('late')).toBe(3);
+        await page.evaluate('release()');
+        // Answers arrive in the order they are sent: after this one, the late ones are there too.
+        await ui.getByRole('button', {name: '···'}).click();
+        await expect(ui.locator('.overview')).toHaveText('The "whole"story');
+        await expect(titles).toHaveText(['Anime 8']);
+        await expect(ui.locator('.sort-btn.active')).toHaveText(['Title']);
+    });
+
+    test('AniList: the active sort button loads its order again only after a failed load', async ({page}) => {
+        const {ui, calls} = await openUi(page, client, 'anilist_discover_ui', {type: 'trending'});
+        const titles = ui.locator('.card .title');
+        const title = ui.getByRole('button', {name: 'Title'});
+        const more = ui.getByRole('button', {name: 'Load more'});
+        const asked = () => calls.filter((c) => c.includes('"sort":"title"'));
+        await expect(titles).toHaveCount(2);
+        // Only the first answer is a failure.
+        await page.evaluate(`{
+            const call = window.callTool;
+            window.callTool = async (name, args) => {
+                window.callTool = call;
+                await call(name, args);
+                return {isError: true, content: [{type: 'text', text: 'AniList is away'}]};
+            };
+        }`);
+        await title.click();
+        await expect(ui.getByText('Failed: AniList is away')).toBeVisible();
+        await expect(ui.locator('.sort-btn.active')).toHaveText(['Title']);
+        await expect(more).toHaveCount(0);   // there is no list that it could add to
+        await title.dblclick();   // the second click finds a load that has not failed
+        await expect(titles).toHaveText(['Anime 8']);
+        await expect(more).toBeEnabled();
+        expect(asked()).toHaveLength(2);
+
+        await title.click();
+        // Calls arrive in the order they are sent: one from that click would be there before this.
+        await ui.getByRole('button', {name: '···'}).click();
+        await expect(ui.locator('.overview')).toHaveText('The "whole"story');
+        expect(asked()).toHaveLength(2);
+        await expect(titles).toHaveText(['Anime 8']);
+    });
+
     for (const [name, args, first] of [
         ['sonarr_interactive_search_ui', {episodeId: 1}, 'Grab'],
         ['radarr_interactive_search_ui', {movieId: 1}, 'Grab'],

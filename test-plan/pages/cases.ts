@@ -722,43 +722,6 @@ const cases: Record<string, Case> = {
         await view.page.waitForTimeout(300);
         c.equal('calls', view.calls, []);
     }),
-    'TC-53': both(async ({c, open}) => {
-        const view = await open(ANILIST, {type: 'trending'}, anilist(1));
-        standIn({'POST /anilist': failed()});
-        await view.get('sort: title').click();
-        await shows(c, view, 'made-up fault');
-        standIn(anilist(1));
-        await view.get('sort: title').click();
-        await soon(c, 'titles', () => titles(view), ['Anime 1']);
-    }),
-    'TC-54': both(async ({c, open}) => {
-        const answers: Record<string, object> = {
-            TRENDING_DESC: anime(1), SCORE: anime(2), TITLE_ROMAJI: anime(3)
-        };
-        const view = await open(ANILIST, {type: 'trending'}, {
-            'POST /anilist': ({body}: Request) => {
-                const [sort = ''] = (body as {variables: {sort: string[]}}).variables.sort;
-                return {data: {Page: {pageInfo: {hasNextPage: true}, media: [answers[sort]]}}};
-            }
-        });
-        // Holds every answer back but the one for the last order.
-        await view.page.evaluate(`{
-            const call = window.callTool;
-            const held = new Promise((done) => { window.release = done; });
-            window.callTool = async (name, args) => {
-                const answer = await call(name, args);
-                if (args.sort !== 'title') await held;
-                return answer;
-            };
-        }`);
-        await view.get('load more').click();
-        await view.get('sort: worst first').click();
-        await view.get('sort: title').click();
-        await soon(c, 'titles', () => titles(view), ['Anime 3']);
-        await view.page.evaluate('release()');
-        await view.page.waitForTimeout(500);
-        c.equal('titles after the late answers', await titles(view), ['Anime 3']);
-    }),
     'TC-56': both(async ({c, open}) => {
         const view = await open(ANILIST, {type: 'trending'}, anilist(1));
         await failsThenWorks(c, view, 'whole text', {'POST /anilist': failed()}, anilist(1),

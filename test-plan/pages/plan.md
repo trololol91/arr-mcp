@@ -111,6 +111,8 @@ that a tool opens.
 | TC | Subject | Tests |
 | --- | --- | --- |
 | TC-50 | `sort: best first` | `e2e/ui.spec.ts`: "AniList: look closer, request, page and sort" |
+| TC-53 | The active sort button after a failed load | `e2e/ui.spec.ts`: "AniList: the active sort button loads its order again only after a failed load" |
+| TC-54 | A late answer after another order was chosen | `e2e/ui.spec.ts`: "AniList: a late answer never replaces the order that was chosen last" |
 | TC-55 | `whole text`, `request` and `load more`: work | `e2e/ui.spec.ts`: "AniList: look closer, request, page and sort" |
 
 **Run**
@@ -119,8 +121,6 @@ that a tool opens.
 | --- | --- | --- | --- |
 | TC-51 | Every sort button of every type | Open the four types, click each button | Asks for this order, keeps the season, year or query, and marks the button. The first one is the order that the list opened with |
 | TC-52 | The sort button that is already active | Click it | Nothing is loaded again |
-| TC-53 | The active sort button after a failed load | Choose an order while AniList fails, let AniList work again, click the same button | The list is there |
-| TC-54 | A late answer after another order was chosen | `load more` and then two orders, the answers in the wrong order | The list of the last one |
 | TC-56 | `whole text`: fails | Click it while AniList fails, and again when it works | The page says that it failed; then the whole text |
 | TC-57 | `request`: with an English title | Click it | Asks with both titles |
 | TC-58 | `request`: refused twice | As TC-36 | As TC-36 |

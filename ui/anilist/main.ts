@@ -32,6 +32,10 @@ let currentYear: number | undefined;
 let grid: HTMLElement | null = null;
 let allItems: AnilistItem[] = [];
 let currentSort: SortKey = 'score-desc';
+/** Counts the reloads: an answer to an older request no longer fits the sort buttons. */
+let reloads = 0;
+/** The last reload failed: the active sort button then loads its order again. */
+let reloadFailed = false;
 
 // 'default' is the list's own order, as the server sends it.
 type SortKey = 'default' | 'score-desc' | 'score-asc' | 'title' | 'ep-desc';
@@ -174,18 +178,25 @@ const fetchPage = async (page: number): Promise<PageData> =>
     }) as PageData;
 
 const refetchWithSort = async (): Promise<void> => {
+    const reload = ++reloads;
+    reloadFailed = false;
     allItems = [];
     currentPage = 1;
     if (grid) grid.innerHTML = '<div style="padding:8px 0;color:var(--text2)">Loading…</div>';
+    const footer = document.getElementById('footer');
+    if (footer) footer.innerHTML = '';
     try {
         await connectionReady;
         const data = await fetchPage(1);
+        if (reload !== reloads) return;
         currentPage = data.page;
         hasNextPage = data.hasNextPage;
         allItems = data.items;
         renderAll();
         updateFooter();
     } catch (err: unknown) {
+        if (reload !== reloads) return;
+        reloadFailed = true;
         const msg = err instanceof Error ? err.message : String(err);
         if (grid) grid.innerHTML = `<div style="color:var(--error)">Failed: ${escHtml(msg)}</div>`;
     }
@@ -213,7 +224,7 @@ const initGrid = (): void => {
     grid = document.querySelector('.grid')!;
     document.querySelectorAll<HTMLButtonElement>('button.sort-btn').forEach((btn) => {
         btn.addEventListener('click', () => {
-            if (btn.dataset.sort === currentSort) return;
+            if (btn.dataset.sort === currentSort && !reloadFailed) return;
             currentSort = btn.dataset.sort as SortKey;
             document.querySelectorAll('button.sort-btn').forEach((b) => b.classList.remove('active'));
             btn.classList.add('active');
@@ -233,11 +244,13 @@ const updateFooter = (): void => {
 };
 
 const loadMore = async (): Promise<void> => {
+    const reload = reloads;
     const btn = document.getElementById('load-more') as HTMLButtonElement;
     if (btn) { btn.disabled = true; btn.textContent = 'Loading…'; }
     try {
         await connectionReady;
         const data = await fetchPage(currentPage + 1);
+        if (reload !== reloads) return;
         currentPage = data.page;
         hasNextPage = data.hasNextPage;
         allItems.push(...data.items);
@@ -265,6 +278,7 @@ app.ontoolresult = (params) => {
         currentPage = data.page;
         hasNextPage = data.hasNextPage;
         allItems = data.items;
+        reloadFailed = false;
         initGrid();
         renderAll();
         updateFooter();
