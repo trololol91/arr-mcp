@@ -65,3 +65,35 @@ describe('requests', () => {
         expect(calls).toEqual([]);
     });
 });
+
+describe('qbt_delete_torrent', () => {
+    const one = '0123456789abcdef0123456789abcdef01234567';
+    const two = 'f'.repeat(40);
+
+    it.each([
+        ['the word for every torrent', 'all'],
+        ['two hashes', `${one}|${two}`],
+        ['an empty hash', ''],
+        ['a missing hash', undefined],
+        ['a list with one hash', [one]],
+        ['a hash that is too short', one.slice(1)],
+        ['a hash with something after it', `${one}\n`],
+        ['a letter that is not hexadecimal', `g${one.slice(1)}`],
+        ['the long hash of a version 2 torrent', 'a'.repeat(64)]
+    ])('refuses %s before any request', async (_, hash) => {
+        const calls = fakeFetch({'POST /api/v2/torrents/delete': null});
+        for (const options of [{}, {deleteFiles: false}, {deleteFiles: true}]) {
+            await expect(run('qbt_delete_torrent', {hash, ...options})).rejects.toThrow(
+                'hash must be the "hash" of one torrent from qbt_list_torrents (40 hexadecimal characters), '
+                + `got ${JSON.stringify(hash)}`);
+        }
+        expect(calls).toEqual([]);
+    });
+
+    it('takes a hash in capital letters', async () => {
+        const calls = fakeFetch({'POST /api/v2/torrents/delete': null});
+        const hash = one.toUpperCase();
+        await run('qbt_delete_torrent', {hash});
+        expect(calls.map((c) => c.body)).toEqual([`hashes=${hash}&deleteFiles=false`]);
+    });
+});
