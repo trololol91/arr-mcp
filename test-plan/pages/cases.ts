@@ -560,15 +560,6 @@ const cases: Record<string, Case> = {
         await view.page.waitForTimeout(300);
         c.equal('calls', view.calls, []);
     }),
-    'TC-24': both(async ({c, open}) => {
-        const view = await open(TMDB, {type: 'upcoming'}, tmdb(1));
-        standIn(tmdb(1, [], {'GET /tmdb/discover/movie': failed()}));
-        await view.get('sort: popular').click();
-        await shows(c, view, 'made-up fault');
-        standIn(tmdb(1));
-        await view.get('sort: popular').click();
-        await soon(c, 'titles', () => titles(view), ['Title 1']);
-    }),
     'TC-25': together(async ({c, open}) => {
         await Promise.all(FIELDS.map(async ([control, typed, name, value]) => {
             const view = await open(TMDB, {type: 'popular_movies'}, tmdb(1));

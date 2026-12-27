@@ -76,6 +76,7 @@ that a tool opens.
 | --- | --- | --- |
 | TC-20 | `sort: soonest` and `sort: popular` | `e2e/ui.spec.ts`: "TMDB: the active sort button is the order of the list" |
 | TC-23 | A late answer after another order was chosen | `e2e/ui.spec.ts`: "TMDB: a late answer never replaces the order that was chosen last" |
+| TC-24 | The active sort button after a failed load | `e2e/ui.spec.ts`: "TMDB: the active sort button loads its order again only after a failed load" |
 | TC-31 | `whole text`: works | `e2e/ui.spec.ts`: "TMDB: look closer, request, filter and page" |
 | TC-34 | `ratings`: with ratings, without, failed, and again | `e2e/ui.spec.ts`: "TMDB: look closer, request, filter and page" |
 | TC-35 | `request`: works, and is refused | `e2e/ui.spec.ts`: "TMDB: look closer, request, filter and page" |
@@ -87,7 +88,6 @@ that a tool opens.
 | --- | --- | --- | --- |
 | TC-21 | `sort: top rated` and `sort: newest` | Click both, for a list of movies and one of shows | Asks for this order, by the date of its kind, and marks the button |
 | TC-22 | The sort button that is already active | Click it | Nothing is loaded again |
-| TC-24 | The active sort button after a failed load | Choose an order while TMDB fails, let TMDB work again, click the same button | The list is there |
 | TC-25 | Each field on its own | Fill it, and `apply` | Asks with this filter only |
 | TC-26 | All fields together, then emptied | Fill all, with spaces and commas too many; `apply`; empty them; `apply` | Asks with all of them; then with none |
 | TC-27 | Opened with filters | Open the page with a filter for each field, and one that has no field | The fields show them, also with quotes and tags in them, and `apply` keeps the one without a field |
