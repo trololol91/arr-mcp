@@ -5,8 +5,8 @@ It is part of every release: see "Releases" in [README.md](../../README.md).
 
 - Nothing here runs by script, and no agent runs it.
 - "Grab" and "Request" act for real, and so do most tools. Only do what the steps say.
-- This repository is public. Note only the number of the test case, whether it passed, and the versions of the services.
-  No screenshots, titles, names or addresses.
+- Note the results in the release pull request, which is public: only the number of the test case, whether it passed, and
+  the versions of the services. No screenshots, titles, names or addresses.
 
 ## Before every release
 

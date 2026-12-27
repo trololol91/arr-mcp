@@ -205,13 +205,18 @@ interface Tools {
     open: (name: string, args: Args, routes: Routes, look?: Look) => Promise<View>;
 }
 
+let addresses = 0;
+/** Its own address for each client: the app limits registrations and failed logins per address. */
+const nextAddress = (): string => `198.18.${++addresses >> 8}.${addresses & 255}`;
+
 /** Runs a test case at one size, and looks for script errors in every page that it opens. */
 const atSize = async (size: Size, run: (t: Tools) => Promise<unknown>): Promise<Checks> => {
     const c = new Checks();
     const closing: (() => Promise<void>)[] = [];
     const tab: Tools['tab'] = async ({browserTheme = 'light'} = {}) => {
         const context = await browser.newContext({
-            viewport: SIZES[size], colorScheme: browserTheme
+            viewport: SIZES[size], colorScheme: browserTheme,
+            extraHTTPHeaders: {'X-Forwarded-For': nextAddress()}
         });
         context.setDefaultTimeout(3000);
         const outside: string[] = [];
@@ -224,6 +229,7 @@ const atSize = async (size: Size, run: (t: Tools) => Promise<unknown>): Promise<
         page.on('pageerror', (err) => { errors.push(err.message); });
         closing.push(async () => {
             c.equal('script errors', errors, []);
+            c.equal('questions to other addresses', outside, []);
             await context.close();
         });
         return {page, outside};
@@ -232,6 +238,14 @@ const atSize = async (size: Size, run: (t: Tools) => Promise<unknown>): Promise<
         standIn(routes);
         const {page, outside} = await tab(look);
         const {ui, calls} = await openUi(page, client, name, args, look.theme);
+        // Counts the answers. The chat app has passed one on when it is counted.
+        await page.evaluate(`{
+                const call = window.callTool;
+                window.answered = 0;
+                window.callTool = (...args) => call(...args).finally(() => {
+                    setTimeout(() => { window.answered++; });
+                });
+            }`);
         // Something other than "Loading…" is there.
         await ui.locator('body:not(:empty):not(:has(> #loading))').waitFor();
         return {
@@ -287,14 +301,12 @@ const last = (c: Checks, {calls}: View, tool: string): Args => {
     return JSON.parse(args) as Args;
 };
 const titles = (view: View): Promise<string[]> => view.ui.locator(TITLES).allTextContents();
-/** Clicks, and waits until the page has got the answer to one more call. */
+/** Clicks, and waits until the page has got the answer to one more call and has shown it. */
 const clickAndLoad = async (view: View, control: string): Promise<void> => {
-    const count = view.calls.length;
+    const count = await view.page.evaluate<number>('answered');
     await view.get(control).click();
-    for (let left = 40; view.calls.length === count && left > 0; left--) {
-        await new Promise((next) => { setTimeout(next, 50); });
-    }
-    await view.page.waitForTimeout(100);
+    await view.page.waitForFunction(`answered > ${count}`);
+    await view.ui.locator('body').evaluate('new Promise((done) => { setTimeout(done, 50); })');
 };
 const background = (view: View): Promise<string> =>
     view.ui.locator('body').evaluate('getComputedStyle(document.body).backgroundColor');
@@ -353,6 +365,8 @@ const pictures = async (c: Checks, view: View, tool: string, address: string): P
     const cards = view.ui.locator('.card');
     await cards.first().locator('img').scrollIntoViewIfNeeded();
     await soon(c, 'pictures', () => Promise.resolve(view.outside), [address]);
+    // Checked, so the check at the end finds only what comes on top.
+    view.outside.splice(0, 1);
     c.equal('pictures of the title without one', await cards.nth(1).locator('img').count(), 0);
     const {tools} = await client.listTools();
     const {resourceUri: uri} = tools.find((t) => t.name === tool)?._meta?.ui as
@@ -370,10 +384,9 @@ const VERIFIER = 'made-up-verifier-made-up-verifier-made-up-verifier';
 const signInAddress = async (callback = `${FAKES}/callback`): Promise<string> => {
     const res = await fetch(`${ADDRESS}/register`, {
         method: 'POST',
-        // Registrations are limited per address, and every page needs one.
         headers: {
             'Content-Type': 'application/json',
-            'X-Forwarded-For': `198.51.100.${++registered}`
+            'X-Forwarded-For': nextAddress()
         },
         body: JSON.stringify({redirect_uris: [callback], client_name: 'made up'})
     });
@@ -384,7 +397,6 @@ const signInAddress = async (callback = `${FAKES}/callback`): Promise<string> =>
     });
     return `${ADDRESS}/authorize?${query.toString()}`;
 };
-let registered = 0;
 const signInControl = (page: Page, name: string): Locator =>
     page.locator(CONTROLS['sign-in']?.[name] ?? '');
 
@@ -716,7 +728,7 @@ const cases: Record<string, Case> = {
             await marked(first);
             const others = Object.entries(orders).filter(([control]) => control !== first);
             const back: [string, string] =
-                [first, first in own || first !== 'sort: best first' ? 'default' : 'score-desc'];
+                [first, args.type as string in own ? 'default' : 'score-desc'];
             for (const [control, sort] of [...others, back]) {
                 await clickAndLoad(view, control);
                 c.equal(`${args.type as string} ${control}`, last(c, view, 'anilist_ui_page'),

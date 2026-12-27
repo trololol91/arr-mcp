@@ -63,7 +63,7 @@ const handle = async (req: IncomingMessage, res: ServerResponse): Promise<void> 
     if (key in routes) {
         const known = routes[key];
         const route = typeof known === 'function'
-            ? (known as (r: Request) => unknown)(request) : known;
+            ? await (known as (r: Request) => unknown)(request) : known;
         answer = route instanceof Answer ? route : new Answer(200, JSON.stringify(route));
     } else {
         const headers = {'x-api-key': String(req.headers['x-api-key'] ?? '')};
