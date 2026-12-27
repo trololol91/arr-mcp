@@ -519,18 +519,6 @@ const cases: Record<string, Case> = {
             c.ok(!(await rows.nth(1).innerText()).includes('fault'), `${app}: the other row, too`);
         }
     }),
-    'TC-12': both(async ({c, open}) => {
-        for (const [app, name, args] of RELEASES) {
-            const view = await open(name, args, releases(app, [release('one')], failed()));
-            await clickAndLoad(view, 'grab');
-            standIn(releases(app, [], {}));
-            const again = await view.get('grab').count();
-            c.equal(`${app}: grab buttons after it failed`, again, 1);
-            if (again === 0) continue;
-            await view.get('grab').click();
-            await shows(c, view, 'Grabbed');
-        }
-    }),
     'TC-13': both(async ({c, open}) => {
         for (const [app, name, args] of RELEASES) {
             const view = await open(name, args, releases(app, [release('one')]));

@@ -59,13 +59,13 @@ that a tool opens.
 | TC | Subject | Tests |
 | --- | --- | --- |
 | TC-10 | `grab`: works | `e2e/ui.spec.ts`: "sonarr releases: grab one, and see when it fails", `e2e/ui.spec.ts`: "radarr releases: grab one, and see when it fails" |
+| TC-12 | `grab`: again after it failed | `e2e/ui.spec.ts`: "sonarr releases: grab again after it failed", `e2e/ui.spec.ts`: "radarr releases: grab again after it failed" |
 
 **Run**
 
 | TC | Subject | Steps | Expected |
 | --- | --- | --- | --- |
 | TC-11 | `grab`: fails | Grab while the service answers with an error | The row says so, and only this row |
-| TC-12 | `grab`: again after it failed | Grab, let the service work again, grab the same release | Grabbed |
 | TC-13 | `grab`: double click | Double click | Asked once |
 
 ## TMDB

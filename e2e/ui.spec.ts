@@ -34,6 +34,48 @@ for (const [size, viewport] of Object.entries(sizes)) test.describe(size, () => 
             await expect(row('Release refused')).toContainText('Release is gone');
             await expect(row('Release refused')).not.toContainText('Grabbed');
         });
+
+        test(`${app} releases: grab again after it failed`, async ({page}) => {
+            const {ui, calls} = await openUi(page, client, `${app}_interactive_search_ui`, args);
+            const row = ui.getByRole('row').filter({hasText: 'Release good'});
+            const grab = row.getByRole('button', {name: 'Grab'});
+            const reason = row.locator('.grab-err');
+            await expect(grab).toBeVisible();
+            // Only the first two answers are failures, with a word that is wider than a phone.
+            await page.evaluate(`{
+                const call = window.callTool;
+                let tries = 0;
+                window.callTool = async (name, args) => {
+                    const answer = await call(name, args);
+                    tries += 1;
+                    if (tries > 2) return answer;
+                    const text = 'Failure ' + tries + ' <b>' + 'x'.repeat(200);
+                    return {isError: true, content: [{type: 'text', text}]};
+                };
+            }`);
+            await grab.click();
+            await expect(reason).toContainText('Failure 1 <b>xxx');
+            await grab.click();
+            await expect(reason).toHaveText(/^Failure 2 /);   // the only one: the first is gone
+            const right = async (): Promise<number> => {
+                const box = await reason.boundingBox();
+                return box ? box.x + box.width : Infinity;
+            };
+            for (const width of size === 'phone' ? [390, 320, 681] : [viewport.width]) {
+                await page.setViewportSize({width, height: 844});
+                // The iframe can get its new width a little later than the page.
+                await expect.poll(() => ui.locator('html').evaluate('innerWidth')).toBe(width);
+                expect(await offScreen(page, ui), `at ${width} px`).toEqual([]);
+                expect(await right(), `at ${width} px`).toBeLessThanOrEqual(width);
+                expect(await reason.evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(0);
+            }
+
+            await grab.click();
+            await expect(row).toContainText('Grabbed');
+            await expect(reason).toHaveCount(0);
+            const asked = `${app}_grab_release {"guid":"good","indexerId":1}`;
+            expect(calls).toEqual([asked, asked, asked]);
+        });
     }
 
     test('TMDB: look closer, request, filter and page', async ({page}) => {
