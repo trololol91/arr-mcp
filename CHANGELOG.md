@@ -23,6 +23,8 @@ call for each torrent.
   page still loads, a late answer no longer replaces the list that you chose last (#40).
 - On the TMDB page, when an order can't be loaded, a click on its button tries again. Before, that click did nothing
   (#75).
+- On the pages with Sonarr and Radarr releases, "Grab" stays when a release can't be grabbed, with the reason below, so
+  you can try again. Before, the reason took its place, and you had to search again (#87).
 - `qbt_delete_torrent` deletes one torrent per call and refuses everything but one torrent hash. Before, the hash `all`
   deleted every torrent, with `deleteFiles` also their files, and several hashes with `|` between them worked, too
   (#79).

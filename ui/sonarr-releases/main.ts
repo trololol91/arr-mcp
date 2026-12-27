@@ -85,6 +85,7 @@ const renderTable = (releases: Release[]): void => {
 
 const handleGrab = async (release: Release, btn: HTMLButtonElement): Promise<void> => {
     const td = btn.parentElement!;
+    td.querySelector('.grab-err')?.remove();   // the reason of an earlier try
     btn.disabled = true;
     btn.textContent = '…';
     try {
@@ -93,7 +94,9 @@ const handleGrab = async (release: Release, btn: HTMLButtonElement): Promise<voi
         td.innerHTML = '<span class="grab-ok">✓ Grabbed</span>';
     } catch (err: unknown) {
         const msg = err instanceof Error ? err.message : String(err);
-        td.innerHTML = `<span class="grab-err">${escHtml(msg)}</span>`;
+        btn.disabled = false;
+        btn.textContent = 'Grab';
+        btn.insertAdjacentHTML('afterend', `<div class="grab-err">${escHtml(msg)}</div>`);
     }
 };
 

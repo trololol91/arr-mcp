@@ -51,9 +51,11 @@
     button.grab:hover:not(:disabled) { background: var(--accent-hover); }
     button.grab:disabled { opacity: 0.5; cursor: default; }
     .grab-ok { color: var(--success); font-size: 12px; }
-    .grab-err { color: var(--error); font-size: 12px; }
+    .grab-err { color: var(--error); font-size: 12px; margin-top: 4px; max-width: 240px; overflow-wrap: anywhere; }
+    [data-theme="dark"] .grab-err { color: #fca5a5; }   /* the usual red is hard to read on dark */
     #count { color: var(--text2); margin-bottom: 8px; }
-    /* Too narrow for the table: each release has its title on top, the details below and Grab at the right. */
+    /* Too narrow for the table: each release has its title on top, the details below and Grab at the right.
+       The reason of a failed grab goes below all of it. */
     @media (max-width: 680px) {
       table, tbody { display: block; }
       thead { display: none; }
@@ -62,7 +64,9 @@
       tr:hover { background: var(--bg2); }
       td { padding: 0; border-bottom: none; overflow-wrap: anywhere; }
       .title { grid-column: 1 / -1; max-width: none; font-weight: 600; }
-      td:last-child { grid-area: 2 / 4 / span 2; align-self: center; text-align: right; }
+      td:last-child { display: contents; }
+      button.grab, .grab-ok { grid-area: 2 / 4 / span 2; place-self: center end; }
+      .grab-err { grid-column: 1 / -1; margin-top: 0; max-width: none; }
       .seeds::before { content: 'Seeds: '; }
       .group::before { content: 'Group: '; }
       .indexer::before { content: 'Indexer: '; }
