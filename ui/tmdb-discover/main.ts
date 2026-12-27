@@ -180,6 +180,8 @@ let currentFilters: Record<string, unknown> = {};
 let currentSort: string | undefined;
 /** Counts the reloads: an answer to an older request no longer fits the buttons and filters. */
 let reloads = 0;
+/** The last reload failed: the active sort button then loads its order again. */
+let reloadFailed = false;
 let grid: HTMLElement | null = null;
 
 const initGrid = (media: PageData['media']): void => {
@@ -227,7 +229,7 @@ const initGrid = (media: PageData['media']): void => {
     if (supportsFilters) {
         document.querySelectorAll<HTMLButtonElement>('button.sort-btn').forEach((btn) => {
             btn.addEventListener('click', () => {
-                if (btn.dataset.sort === currentSort) return;
+                if (btn.dataset.sort === currentSort && !reloadFailed) return;
                 currentSort = btn.dataset.sort;
                 currentFilters.sort_by = currentSort;
                 document.querySelectorAll('button.sort-btn').forEach((b) => b.classList.remove('active'));
@@ -261,6 +263,7 @@ const fetchPage = async (page: number): Promise<PageData> =>
 const refetchFiltered = async (): Promise<void> => {
     if (!grid) return;
     const reload = ++reloads;
+    reloadFailed = false;
     grid.innerHTML = '<div style="padding:8px 0;color:var(--text2)">Loading…</div>';
     const footer = document.getElementById('footer');
     if (footer) footer.innerHTML = '';
@@ -275,6 +278,7 @@ const refetchFiltered = async (): Promise<void> => {
         updateFooter();
     } catch (err: unknown) {
         if (reload !== reloads) return;
+        reloadFailed = true;
         const msg = err instanceof Error ? err.message : String(err);
         grid.innerHTML = `<div style="color:var(--error)">Failed to load: ${escHtml(msg)}</div>`;
     }
@@ -323,6 +327,7 @@ app.ontoolresult = (params) => {
         currentPage = data.page;
         totalPages = data.totalPages;
         currentSort = data.sort;
+        reloadFailed = false;
         initGrid(data.media);
         renderCards(data.items, grid!);
         updateFooter();

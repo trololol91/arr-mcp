@@ -135,6 +135,36 @@ for (const [size, viewport] of Object.entries(sizes)) test.describe(size, () => 
         await expect(ui.locator('.sort-btn.active')).toHaveText(['Newest']);
     });
 
+    test('TMDB: the active sort button loads its order again only after a failed load', async ({page}) => {
+        const {ui, calls} = await openUi(page, client, 'tmdb_discover_ui', {type: 'popular_tv'});
+        const titles = ui.locator('.card .title');
+        const newest = ui.getByRole('button', {name: 'Newest'});
+        const asked = () => calls.filter((c) => c.includes('"sort_by":"first_air_date.desc"'));
+        await expect(titles).toHaveCount(3);
+        // Only the first answer is a failure.
+        await page.evaluate(`{
+            const call = window.callTool;
+            window.callTool = async (name, args) => {
+                window.callTool = call;
+                await call(name, args);
+                return {isError: true, content: [{type: 'text', text: 'TMDB is away'}]};
+            };
+        }`);
+        await newest.click();
+        await expect(ui.getByText('Failed to load: TMDB is away')).toBeVisible();
+        await expect(ui.locator('.sort-btn.active')).toHaveText(['Newest']);
+        await newest.dblclick();   // the second click finds a load that has not failed
+        await expect(titles).toHaveText(['Newest show']);
+        expect(asked()).toHaveLength(2);
+
+        await newest.click();
+        // Calls arrive in the order they are sent: one from that click would be there before this.
+        await ui.getByRole('button', {name: 'Ratings'}).click();
+        await expect(ui.getByText('No ratings')).toBeVisible();
+        expect(asked()).toHaveLength(2);
+        await expect(titles).toHaveText(['Newest show']);
+    });
+
     test('AniList: look closer, request, page and sort', async ({page}) => {
         const {ui, calls} = await openUi(page, client, 'anilist_discover_ui', {type: 'trending'});
         const titles = ui.locator('.card .title');
