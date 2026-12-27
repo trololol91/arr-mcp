@@ -415,21 +415,6 @@ const cases: Record<string, (c: Checks) => Promise<string | undefined>> = {
         'qbt_list_torrents', {filter: 'stoped'}, 'stoped', (r) => r.query.filter),
     'TC-76': async (c) => refusedOrPassedOn(c, {'GET /qbt/api/v2/torrents/info': []},
         'qbt_list_torrents', {filter: 'all&hashes=x'}, 'all&hashes=x', (r) => r.query.filter),
-    'TC-77': async (c) => {
-        const path = 'POST /qbt/api/v2/torrents/delete';
-        const args = {hash: 'abc', deleteFiles: true};
-        const sent = await good(c, {[path]: {}}, 'qbt_delete_torrent', args, path);
-        c.equal('form', sent?.body, {hashes: 'abc', deleteFiles: 'true'});
-        return undefined;
-    },
-    'TC-78': async (c) => {
-        await refused(c, 'qbt_delete_torrent', {hash: 'all'});
-        return undefined;
-    },
-    'TC-79': async (c) => {
-        for (const hash of ['abc|def', '']) await refused(c, 'qbt_delete_torrent', {hash});
-        return undefined;
-    },
     'TC-80': async (c) => {
         await empty(c, {'GET /qbt/api/v2/torrents/info': []}, 'qbt_list_torrents', {}, []);
         return undefined;

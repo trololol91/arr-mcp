@@ -13,6 +13,9 @@ renames that heading to the version and starts a new one. Put what someone must 
   "Soonest"; before, "Popular" was marked there and did nothing. For shows, "Newest" asks TMDB for the newest first air
   date; before, it sent an order that exists for movies only. When you choose another order or filter while the
   page still loads, a late answer no longer replaces the list that you chose last (#40).
+- `qbt_delete_torrent` deletes one torrent per call and refuses everything but one torrent hash. Before, the hash `all`
+  deleted every torrent, with `deleteFiles` also their files, and several hashes with `|` between them worked, too. Change
+  saved prompts that use that (#79).
 
 ## 0.3.0
 

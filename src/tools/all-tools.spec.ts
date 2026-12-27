@@ -13,6 +13,7 @@ vi.mock('node:fs/promises', () => ({readFile: () => Promise.resolve('51820\n')})
 const queue = 'removeFromClient=true&blocklist=false&skipRedownload=false';
 const block = {enabled: true, required: [], ignored: ['BAD'], indexerId: 0, tags: []};
 const port = 'json=%7B%22listen_port%22%3A51820%2C%22random_port%22%3Afalse%2C%22upnp%22%3Afalse%7D';
+const torrent = '0123456789abcdef0123456789abcdef01234567';
 
 type Args = Record<string, unknown>;
 
@@ -62,7 +63,8 @@ const single: [string, Args, string, unknown?][] = [
     ['seerr_recommendations', {tmdbId: 5, mediaType: 'tv', page: 2}, 'GET /api/v1/tv/5/recommendations?page=2'],
     ['seerr_request', {tmdbId: 5, mediaType: 'movie'}, 'POST /api/v1/request', {mediaType: 'movie', mediaId: 5}],
     ['qbt_list_torrents', {}, 'GET /api/v2/torrents/info?filter=all'],
-    ['qbt_delete_torrent', {hash: 'h'}, 'POST /api/v2/torrents/delete', 'hashes=h&deleteFiles=false'],
+    ['qbt_delete_torrent', {hash: torrent}, 'POST /api/v2/torrents/delete', `hashes=${torrent}&deleteFiles=false`],
+    ['qbt_delete_torrent', {hash: torrent, deleteFiles: true}, 'POST /api/v2/torrents/delete', `hashes=${torrent}&deleteFiles=true`],
     ['qbt_add_torrent', {url: 'magnet:?x'}, 'POST /api/v2/torrents/add', 'urls=magnet%3A%3Fx'],
     ['qbt_add_torrent', {url: 'u', savePath: '/d', category: 'c', paused: true}, 'POST /api/v2/torrents/add', 'urls=u&savepath=%2Fd&category=c&paused=true'],
     ['qbt_sync_vpn_port', {}, 'POST /api/v2/app/setPreferences', port]
