@@ -6,7 +6,7 @@ There are two kinds of test cases:
 
 - **Covered:** unit tests already check it. The test case names them instead of repeating their steps: the file under
   `src/`, and a part of the name of the test. The run looks up whether they exist and passed.
-- **Run:** `run/cases.ts` does it against the running app, over HTTP and signed in like a chat app. The function with the
+- **Run:** `cases.ts` does it against the running app, over HTTP and signed in like a chat app. The function with the
   number of the test case has the exact calls.
 
 "Asks for" is what the stand-in receives. "Refused" means an error that says what is wrong, and nothing sent to the
