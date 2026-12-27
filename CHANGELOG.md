@@ -6,6 +6,14 @@ renames that heading to the version and starts a new one. Put what someone must 
 
 ## Unreleased
 
+### Upgrade notes
+
+`qbt_delete_torrent` takes the hash of one torrent, which has 40 hexadecimal characters, and refuses everything else (#79).
+Change saved prompts that delete several torrents with `|` between the hashes, or every torrent with `all`: they need one
+call for each torrent.
+
+### Changes
+
 - On a phone, the pages with Sonarr and Radarr releases fit the screen: each release shows its details below the title,
   with "Grab" next to them. Before, the "Grab" buttons were off the screen. In a wider window that is still too narrow for
   the whole table, long group and indexer names wrap instead of pushing "Grab" out (#46).
@@ -14,8 +22,8 @@ renames that heading to the version and starts a new one. Put what someone must 
   date; before, it sent an order that exists for movies only. When you choose another order or filter while the
   page still loads, a late answer no longer replaces the list that you chose last (#40).
 - `qbt_delete_torrent` deletes one torrent per call and refuses everything but one torrent hash. Before, the hash `all`
-  deleted every torrent, with `deleteFiles` also their files, and several hashes with `|` between them worked, too. Change
-  saved prompts that use that (#79).
+  deleted every torrent, with `deleteFiles` also their files, and several hashes with `|` between them worked, too
+  (#79).
 
 ## 0.3.0
 

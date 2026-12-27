@@ -228,6 +228,16 @@ it.each(all)('%s %j refuses an argument that it does not have', async (name, arg
     expect(schemas.get(name)?.additionalProperties).toBe(false);
 });
 
+it('qbt_delete_torrent answers the word for every torrent with an error', async () => {
+    const calls = fakeFetch({'POST /api/v2/torrents/delete': null});
+    for (const options of [{}, {deleteFiles: true}]) {
+        const {text, isError} = await call('qbt_delete_torrent', {hash: 'all', ...options});
+        expect(isError).toBe(true);
+        expect(text).toContain('hash must be the "hash" of one torrent');
+    }
+    expect(calls).toEqual([]);
+});
+
 describe('a service that fails', () => {
     const failing = (answer: () => Promise<Response>): Call[] => {
         const calls: Call[] = [];

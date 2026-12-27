@@ -185,13 +185,13 @@ to all of them on top of the ones listed.
 | TC | Subject | Tests |
 | --- | --- | --- |
 | TC-70 | `qbt_list_torrents` without a filter | `tools/all-tools.spec.ts`: "valid arguments qbt_list_torrents {" |
-| TC-71 | `qbt_delete_torrent`: keeps the files unless told otherwise | `tools/all-tools.spec.ts`: "valid arguments qbt_delete_torrent {" |
+| TC-71 | `qbt_delete_torrent`: keeps the files unless told otherwise | `tools/all-tools.spec.ts`: "valid arguments qbt_delete_torrent {"hash":"0123456789abcdef0123456789abcdef01234567"}" |
 | TC-72 | `qbt_sync_vpn_port`, also without a port. It reads a fixed file outside the project, so it is never run on a computer that may have the real one | `tools/all-tools.spec.ts`: "valid arguments qbt_sync_vpn_port {", `tools/requests.spec.ts`: "requests changes nothing when the VPN port file is missing or has no port" |
 | TC-73 | `qbt_add_torrent`: only `url`, and with every input | `tools/all-tools.spec.ts`: "valid arguments qbt_add_torrent {" |
 | TC-77 | `qbt_delete_torrent`: `deleteFiles` | `tools/all-tools.spec.ts`: "valid arguments qbt_delete_torrent {"hash":"0123456789abcdef0123456789abcdef01234567","deleteFiles":true}" |
-| TC-78 | `qbt_delete_torrent`: the word that means every torrent to qBittorrent is refused, also with `deleteFiles` | `tools/requests.spec.ts`: "qbt_delete_torrent refuses the word for every torrent before any request" |
+| TC-78 | `qbt_delete_torrent`: the word that means every torrent to qBittorrent is refused, also with `deleteFiles` | `tools/requests.spec.ts`: "qbt_delete_torrent refuses the word for every torrent before any request", `tools/all-tools.spec.ts`: "qbt_delete_torrent answers the word for every torrent with an error" |
 | TC-79 | `qbt_delete_torrent`: more than one torrent, or none, is refused, also with `deleteFiles` | `tools/requests.spec.ts`: "qbt_delete_torrent refuses two hashes before any request", `tools/requests.spec.ts`: "qbt_delete_torrent refuses an empty hash before any request" |
-| TC-82 | `qbt_delete_torrent`: anything else but 40 hexadecimal characters is refused, such as the long hash of a version 2 torrent; capital letters are fine | `tools/requests.spec.ts`: "qbt_delete_torrent refuses a hash", `tools/requests.spec.ts`: "qbt_delete_torrent refuses a letter that is not hexadecimal before any request", `tools/requests.spec.ts`: "qbt_delete_torrent refuses the long hash of a version 2 torrent before any request", `tools/requests.spec.ts`: "qbt_delete_torrent takes a hash in capital letters" |
+| TC-82 | `qbt_delete_torrent`: anything else but 40 hexadecimal characters is refused, such as the long hash of a version 2 torrent; capital letters are fine | `tools/requests.spec.ts`: "qbt_delete_torrent refuses a hash that is too short before any request", `tools/requests.spec.ts`: "qbt_delete_torrent refuses a hash with something after it before any request", `tools/requests.spec.ts`: "qbt_delete_torrent refuses a letter that is not hexadecimal before any request", `tools/requests.spec.ts`: "qbt_delete_torrent refuses the long hash of a version 2 torrent before any request", `tools/requests.spec.ts`: "qbt_delete_torrent takes a hash in capital letters" |
 
 **Run**
 
