@@ -74,6 +74,11 @@ describe('API clients', () => {
         await expect(get()).rejects.toThrow(notJson(name));
     });
 
+    it.each(reads)('names %s when it answers a question with a plain text', async (name, get) => {
+        vi.stubGlobal('fetch', () => Promise.resolve(status(200, 'Ok.')));
+        await expect(get()).rejects.toThrow(notJson(name));
+    });
+
     it.each(reads)('names %s when it answers a question with nothing', async (name, get) => {
         vi.stubGlobal('fetch', () => Promise.resolve(status(200, '')));
         await expect(get()).rejects.toThrow(notJson(name));
