@@ -11,8 +11,10 @@ const oneHash = (hash: unknown): string => {
 };
 
 // Version 5 renamed "paused" to "stopped". For a filter that a version doesn't know, it gives every
-// torrent and no error, so it has to be the word of the version that answers.
+// torrent and no error, so it has to be the word of the version that answers. Both versions know
+// "errored" and not "error", the word that this tool used to name.
 const filterWord = async (filter: string): Promise<string> => {
+    if (filter === 'error') return 'errored';
     if (filter !== 'paused' && filter !== 'stopped') return filter;
     return await qbtMajorVersion() >= 5 ? 'stopped' : 'paused';
 };
@@ -26,7 +28,7 @@ export const qbtTools: ToolModule[] = [
             properties: {
                 filter: {
                     type: 'string',
-                    description: 'Filter by state: all, downloading, seeding, completed, paused (or stopped, the same), stalled, error (default: all)'
+                    description: 'Filter by state: all, downloading, seeding, completed, paused (or stopped, the same), stalled, errored (default: all)'
                 }
             }
         },

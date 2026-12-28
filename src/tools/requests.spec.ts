@@ -82,10 +82,10 @@ describe('qbt_list_torrents', () => {
         expect(calls.map((c) => c.path)).toEqual(['/api/v2/app/version', `/api/v2/torrents/info?filter=${word}`]);
     });
 
-    it('passes on other filters without asking for the version', async () => {
+    it.each([['seeding', 'seeding'], ['errored', 'errored'], ['error', 'errored']])('asks for %s torrents as %s without asking for the version', async (filter, word) => {
         const calls = fakeFetch({[list]: []});
-        await run('qbt_list_torrents', {filter: 'seeding'});
-        expect(calls.map((c) => c.path)).toEqual(['/api/v2/torrents/info?filter=seeding']);
+        await run('qbt_list_torrents', {filter});
+        expect(calls.map((c) => c.path)).toEqual([`/api/v2/torrents/info?filter=${word}`]);
     });
 
     it.each(['<!DOCTYPE html><title>Sign in 5.0</title>', ''])('gives no list when the version is %j', async (answer) => {

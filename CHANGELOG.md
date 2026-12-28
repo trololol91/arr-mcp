@@ -38,6 +38,9 @@ call for each torrent.
   filter `paused` gives only the torrents that wait. Version 5 calls this "stopped" and ignores the old word, so before, the
   torrent started and the list had every torrent. The filter also takes `stopped`; both words work with version 4 and 5.
   This follows the source of qBittorrent and wasn't tried with a running one (#81).
+- The filter of `qbt_list_torrents` for torrents with an error is now called `errored`, as in qBittorrent, and `error` works,
+  too. Before, `error` went to qBittorrent, which doesn't know that word and gives every torrent. This wasn't tried with a
+  running one, either (#81).
 
 ## 0.3.0
 

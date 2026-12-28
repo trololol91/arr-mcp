@@ -164,5 +164,7 @@ network. `qbt_sync_vpn_port` reads `/tmp/gluetun/forwarded_port`: mount that fol
 source of 4.6.7, 5.0.0 and 5.1.0, and wasn't tried with a running one. When adding, both ignore the field of the other, so
 `qbt_add_torrent` sends `paused` and `stopped`. A filter that a version doesn't know gives all torrents and no error, so for
 `paused` and `stopped`, `qbt_list_torrents` first asks for the version (`/api/v2/app/version`).
+The filter for torrents with an error is `errored` in both; `error` is only a state in the list. This wasn't tried with a
+running one, either.
 
 **Test addresses** — `TMDB_URL` and `ANILIST_URL` exist only so the end-to-end suite can use its stand-ins.

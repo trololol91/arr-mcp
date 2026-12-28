@@ -375,7 +375,7 @@ const cases: Record<string, (c: Checks) => Promise<string | undefined>> = {
 
     'TC-74': async (c) => {
         const path = 'GET /qbt/api/v2/torrents/info';
-        const words = ['all', 'downloading', 'seeding', 'completed', 'paused', 'stopped', 'stalled', 'error'];
+        const words = ['all', 'downloading', 'seeding', 'completed', 'paused', 'stopped', 'stalled', 'errored'];
         for (const [version, waiting] of [['v4.6.7', 'paused'], ['v5.1.0', 'stopped']] as const) {
             const routes = {[path]: [], 'GET /qbt/api/v2/app/version': new Answer(200, version, 'text/plain')};
             for (const filter of words) {

@@ -29,5 +29,6 @@ Use an image built from `main`, and note its commit.
 | TC-13 | The same, in a call that changes something | `radarr_update_movie` with the `minimumAvailability` `relesed`, for a movie that may change. Look at the movie in Radarr, and set it back if needed | An error, and the movie is as it was (TC-63 of the tools) |
 | TC-14 | A torrent that has to wait | `qbt_add_torrent` with `paused`, for a torrent that you may have and may delete. Look at it in qBittorrent, then delete it | It doesn't start, in version 4 and in version 5 (#81) |
 | TC-15 | The torrents that wait | `qbt_list_torrents` with the filter `paused`, while one torrent waits and another one doesn't. It only reads | Only torrents that wait, in version 4 and in version 5. All torrents would mean that the version doesn't know the word (#81) |
+| TC-16 | The torrents with an error | `qbt_list_torrents` with the filter `errored`, while at least one torrent has no error. It only reads | Only torrents with an error, or an empty list. All torrents would mean that the version doesn't know the word (#81) |
 
 A fault found here gets an issue, and a test if one can catch it.
