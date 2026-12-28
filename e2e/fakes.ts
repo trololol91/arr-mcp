@@ -37,7 +37,12 @@ const anilist = (body: string): Answer => {
         return ok({data: {Media: {description: 'The "whole"<br>story'}}});
     }
     const page = variables.page as number;
-    const media = page === 1 ? [anime(3), anime(7, {description: 'd'.repeat(200)})] : [anime(5)];
+    const sort = (variables.sort as string[] | undefined) ?? [];   // a search has none
+    const long = {description: 'd'.repeat(200)};
+    const [first, second] = sort.includes('TITLE_ROMAJI')
+        ? [[anime(8, long)], [anime(9)]]
+        : [[anime(3), anime(7, long)], [anime(5)]];
+    const media = page === 1 ? first : second;
     return ok({data: {Page: {pageInfo: {hasNextPage: page === 1}, media}}});
 };
 
