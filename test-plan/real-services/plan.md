@@ -27,6 +27,7 @@ Use an image built from `main`, and note its commit.
 | TC-11 | AniList sorts as asked | The same with `anilist_discover_ui` for a season | The scores, titles and episodes fit the order |
 | TC-12 | A word that a service doesn't know, in a call that only reads | `qbt_list_torrents` with the filter `stoped`, `seerr_get_requests` with `pendin`, `anilist_discover` with the season `AUTUMN`, `tmdb_discover_movie` with the order `popularty.desc` | An error that says so. A list that ignores the word is a finding: the app passes these words on (TC-75, TC-101, TC-121 and TC-148 of [the tools](../tools/plan.md)) |
 | TC-13 | The same, in a call that changes something | `radarr_update_movie` with the `minimumAvailability` `relesed`, for a movie that may change. Look at the movie in Radarr, and set it back if needed | An error, and the movie is as it was (TC-63 of the tools) |
-| TC-14 | A torrent that has to wait | `qbt_add_torrent` with `paused`, for a torrent that you may have and may delete. Look at it in qBittorrent, then delete it | It doesn't start. qBittorrent 5 probably starts it (#81) |
+| TC-14 | A torrent that has to wait | `qbt_add_torrent` with `paused`, for a torrent that you may have and may delete. Look at it in qBittorrent, then delete it | It doesn't start, in version 4 and in version 5 (#81) |
+| TC-15 | The torrents that wait | `qbt_list_torrents` with the filter `paused`, while one torrent waits and another one doesn't. It only reads | Only torrents that wait, in version 4 and in version 5. All torrents would mean that the version doesn't know the word (#81) |
 
 A fault found here gets an issue, and a test if one can catch it.

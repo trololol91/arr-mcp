@@ -34,6 +34,10 @@ call for each torrent.
 - When a service answers with something that isn't JSON, such as the login page of a proxy in front of it, the error names
   the service. Before, it was only "Unexpected token", and the qBittorrent tools gave no error: `qbt_list_torrents` gave
   the page as the list of torrents. An answer with nothing in it is now an error too, when a tool only reads (#80).
+- With qBittorrent 5, `qbt_add_torrent` with `paused` adds a torrent without starting it, and `qbt_list_torrents` with the
+  filter `paused` gives only the torrents that wait. Version 5 calls this "stopped" and ignores the old word, so before, the
+  torrent started and the list had every torrent. The filter also takes `stopped`; both words work with version 4 and 5.
+  This follows the source of qBittorrent and wasn't tried with a running one (#81).
 
 ## 0.3.0
 
