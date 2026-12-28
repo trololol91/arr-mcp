@@ -1,6 +1,7 @@
-import {App, PostMessageTransport} from '@modelcontextprotocol/ext-apps';
+import {App} from '@modelcontextprotocol/ext-apps';
 
 import {callTool} from '../call-tool.js';
+import {connect} from '../connect.js';
 
 interface Release {
     t: string;
@@ -128,13 +129,4 @@ app.ontoolresult = (params) => {
     }
 };
 
-if (window.matchMedia('(prefers-color-scheme: dark)').matches) {
-    document.documentElement.dataset.theme = 'dark';
-}
-
-app.onhostcontextchanged = (ctx) => {
-    const theme = (ctx as {theme?: string}).theme;
-    if (theme) document.documentElement.dataset.theme = theme;
-};
-
-const connectionReady = app.connect(new PostMessageTransport(window.parent, window.parent));
+const connectionReady = connect(app);

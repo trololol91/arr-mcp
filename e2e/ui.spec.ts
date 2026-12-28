@@ -11,6 +11,31 @@ test.beforeEach(async ({page}) => {
 
 const red = 'rgb(220, 38, 38)';   // --error in the pages
 const sizes = {phone: {width: 390, height: 844}, desktop: {width: 1280, height: 800}};
+/** Every page, with a button that is there when it has loaded. */
+const pages = [
+    ['sonarr_interactive_search_ui', {episodeId: 1}, 'Grab'],
+    ['radarr_interactive_search_ui', {movieId: 1}, 'Grab'],
+    ['tmdb_discover_ui', {type: 'popular_movies'}, 'Request'],
+    ['anilist_discover_ui', {type: 'trending'}, 'Request']
+] as const;
+
+test('every page opens in the chat app\'s theme, not in the device\'s', async ({context}) => {
+    // In one test, with one sign-in: the app allows 50 in 15 minutes.
+    for (const [name, args, first] of pages) {
+        for (const [chat, device, background] of [
+            ['dark', 'light', 'rgb(26, 26, 26)'], ['light', 'dark', 'rgb(255, 255, 255)']
+        ] as const) {
+            const page = await context.newPage();
+            page.on('pageerror', (error) => { throw error; });   // the one above is for another page
+            await page.emulateMedia({colorScheme: device});
+            const {ui} = await openUi(page, client, name, args, chat);
+            await expect(ui.getByRole('button', {name: first}).first()).toBeAttached();
+            await expect(ui.locator('body'), `${name} in a ${chat} chat app`)
+                .toHaveCSS('background-color', background);
+            await page.close();
+        }
+    }
+});
 
 for (const [size, viewport] of Object.entries(sizes)) test.describe(size, () => {
     test.use({viewport});
@@ -303,12 +328,7 @@ for (const [size, viewport] of Object.entries(sizes)) test.describe(size, () => 
         await expect(titles).toHaveText(['Anime 8']);
     });
 
-    for (const [name, args, first] of [
-        ['sonarr_interactive_search_ui', {episodeId: 1}, 'Grab'],
-        ['radarr_interactive_search_ui', {movieId: 1}, 'Grab'],
-        ['tmdb_discover_ui', {type: 'popular_movies'}, 'Request'],
-        ['anilist_discover_ui', {type: 'trending'}, 'Request']
-    ] as const) {
+    for (const [name, args, first] of pages) {
         test(`${name}: no button needs scrolling sideways`, async ({page}) => {
             const {ui} = await openUi(page, client, name, args);
             await expect(ui.getByRole('button', {name: first}).first()).toBeAttached();

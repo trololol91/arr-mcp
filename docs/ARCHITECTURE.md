@@ -37,6 +37,8 @@ src/
 ui/
   call-tool.ts          Runs a tool from a page; a failed call is thrown as an error
   call-tool.spec.ts     Its unit tests, which run with the ones in src/
+  connect.ts            Connects a page to the chat app, and keeps it in the chat app's theme
+  connect.spec.ts       Its unit tests
   sonarr-releases/      Release browser iframe for Sonarr interactive search
     index.html          Vite entry
     main.ts             App class, release table, Grab logic
@@ -148,7 +150,7 @@ answer 405. A session ID that an app kept from an earlier version is ignored.
 
 **Release search filtering** — Sonarr and Radarr return blocklisted releases with `rejected: true`. All four release search paths filter these out before returning.
 
-**UI dark mode** — `prefers-color-scheme` is applied immediately on iframe load as a fallback; `app.onhostcontextchanged` overrides it when Claude.ai reports a theme. This is needed because `onhostcontextchanged` only fires on theme *changes*, not on initial load.
+**UI dark mode** — `ui/connect.ts` applies `prefers-color-scheme` immediately on iframe load as a fallback. The chat app's theme overrides it: `app.getHostContext()` has the one at the start, once the page is connected, and `app.onhostcontextchanged` only fires on *changes*.
 
 **AniList cover images** — CSP for `https://s4.anilist.co` is declared on the content item in `registerAppResource` (not the resource listing config). Same pattern applies for TMDB images (`https://image.tmdb.org`) in the TMDB discovery UI.
 

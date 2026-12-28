@@ -7,7 +7,7 @@ export default defineConfig({
         setupFiles: ['src/testing/env.ts'],
         coverage: {
             provider: 'v8',
-            include: ['src/**/*.ts', 'ui/call-tool.ts'],
+            include: ['src/**/*.ts', 'ui/call-tool.ts', 'ui/connect.ts', 'ui/tmdb-discover/sort.ts'],
             exclude: ['src/**/*.spec.ts', 'src/testing/**', 'src/**/types.ts'],
             thresholds: {lines: 80, functions: 80, branches: 80, statements: 80}
         }

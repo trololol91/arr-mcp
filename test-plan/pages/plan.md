@@ -41,7 +41,6 @@ that a tool opens.
 | --- | --- | --- | --- |
 | TC-01 | The inventory above | Open every page with every type, and collect what can be used on it | The same controls, and each names a test case of this plan |
 | TC-03 | Each page at rest, in light and in dark | Open it, take a screenshot, and look at it | Everything can be read, nothing is cut off, nothing needs scrolling sideways |
-| TC-04 | A chat app that is dark from the start, in a browser that is light | Open each page | Dark, like the chat app |
 | TC-05 | The chat app changes its theme | Light to dark, and back | The page follows |
 | TC-06 | The service fails when the page opens | Open each page | The error is on the page, as text |
 | TC-07 | An empty list | Open each page | The page says that there is nothing |
@@ -51,6 +50,7 @@ that a tool opens.
 | TC | Subject | Tests |
 | --- | --- | --- |
 | TC-02 | No control needs scrolling sideways, also at 320, 681 and 844 px | `e2e/ui.spec.ts`: "no button needs scrolling sideways" |
+| TC-04 | A chat app that is dark from the start, in a browser that is light | `e2e/ui.spec.ts`: "every page opens in the chat app's theme" |
 
 ## Releases from Sonarr and Radarr
 

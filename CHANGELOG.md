@@ -6,6 +6,11 @@ renames that heading to the version and starts a new one. Put what someone must 
 
 ## Unreleased
 
+### Changes
+
+- The pages open in the chat app's theme. Before, they opened in the one of the device, and followed the chat app only
+  when it changed its theme later. When the chat app gives no theme, they still have the device's (#86).
+
 ## 0.4.0
 
 ### Upgrade notes
