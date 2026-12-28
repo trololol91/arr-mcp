@@ -66,7 +66,7 @@ const single: [string, Args, string, unknown?][] = [
     ['qbt_delete_torrent', {hash: torrent}, 'POST /api/v2/torrents/delete', `hashes=${torrent}&deleteFiles=false`],
     ['qbt_delete_torrent', {hash: torrent, deleteFiles: true}, 'POST /api/v2/torrents/delete', `hashes=${torrent}&deleteFiles=true`],
     ['qbt_add_torrent', {url: 'magnet:?x'}, 'POST /api/v2/torrents/add', 'urls=magnet%3A%3Fx'],
-    ['qbt_add_torrent', {url: 'u', savePath: '/d', category: 'c', paused: true}, 'POST /api/v2/torrents/add', 'urls=u&savepath=%2Fd&category=c&paused=true'],
+    ['qbt_add_torrent', {url: 'u', savePath: '/d', category: 'c', paused: true}, 'POST /api/v2/torrents/add', 'urls=u&savepath=%2Fd&category=c&paused=true&stopped=true'],
     ['qbt_sync_vpn_port', {}, 'POST /api/v2/app/setPreferences', port]
 ];
 
@@ -115,6 +115,7 @@ const others: [string, Args, Args][] = [
     ['seerr_request', {tmdbId: 5, mediaType: 'tv'}, show],
     ['seerr_request', {tmdbId: 5, mediaType: 'tv', seasons: [2]}, show],
     ['seerr_request_by_title', {title: 'T'}, {'GET /api/v1/search': {results: [{id: 5, mediaType: 'tv'}]}, ...show}],
+    ['qbt_list_torrents', {filter: 'paused'}, {'GET /api/v2/app/version': status(200, 'v5.1.0'), 'GET /api/v2/torrents/info?filter=stopped': []}],
     ['anilist_discover', {type: 'trending'}, anime],
     ['anilist_discover', {type: 'popular'}, anime],
     ['anilist_discover', {type: 'seasonal'}, anime],

@@ -55,7 +55,7 @@ to all of them on top of the ones listed.
 | `radarr_interactive_search` | TC-54, TC-60 | `movieId` TC-54 |
 | `radarr_grab_release` | TC-55 | `guid` TC-55; `indexerId` TC-55 |
 | `radarr_interactive_search_ui` | TC-161, TC-168, TC-169 | `movieId` TC-161 |
-| `qbt_list_torrents` | TC-70, TC-80 | `filter` TC-74, TC-75, TC-76 |
+| `qbt_list_torrents` | TC-70, TC-80 | `filter` TC-74, TC-75, TC-76, TC-83, TC-84 |
 | `qbt_delete_torrent` | TC-71 | `hash` TC-71, TC-78, TC-79, TC-82; `deleteFiles` TC-71, TC-77 |
 | `qbt_sync_vpn_port` | TC-72 | none |
 | `qbt_add_torrent` | TC-73 | `url` TC-73; `savePath` TC-73; `category` TC-73; `paused` TC-73, TC-81 |
@@ -189,17 +189,19 @@ to all of them on top of the ones listed.
 | TC-70 | `qbt_list_torrents` without a filter | `tools/all-tools.spec.ts`: "valid arguments qbt_list_torrents {" |
 | TC-71 | `qbt_delete_torrent`: keeps the files unless told otherwise | `tools/all-tools.spec.ts`: "valid arguments qbt_delete_torrent {"hash":"0123456789abcdef0123456789abcdef01234567"}" |
 | TC-72 | `qbt_sync_vpn_port`, also without a port. It reads a fixed file outside the project, so it is never run on a computer that may have the real one | `tools/all-tools.spec.ts`: "valid arguments qbt_sync_vpn_port {", `tools/requests.spec.ts`: "requests changes nothing when the VPN port file is missing or has no port" |
-| TC-73 | `qbt_add_torrent`: only `url`, and with every input | `tools/all-tools.spec.ts`: "valid arguments qbt_add_torrent {" |
+| TC-73 | `qbt_add_torrent`: only `url`, and with every input. `paused` sends the field of version 4 (`paused`) and the one of version 5 (`stopped`) | `tools/all-tools.spec.ts`: "valid arguments qbt_add_torrent {" |
 | TC-77 | `qbt_delete_torrent`: `deleteFiles` | `tools/all-tools.spec.ts`: "valid arguments qbt_delete_torrent {"hash":"0123456789abcdef0123456789abcdef01234567","deleteFiles":true}" |
 | TC-78 | `qbt_delete_torrent`: the word that means every torrent to qBittorrent is refused, also with `deleteFiles` | `tools/requests.spec.ts`: "qbt_delete_torrent refuses the word for every torrent before any request", `tools/all-tools.spec.ts`: "qbt_delete_torrent answers the word for every torrent with an error" |
 | TC-79 | `qbt_delete_torrent`: more than one torrent, or none, is refused, also with `deleteFiles` | `tools/requests.spec.ts`: "qbt_delete_torrent refuses two hashes before any request", `tools/requests.spec.ts`: "qbt_delete_torrent refuses an empty hash before any request" |
 | TC-82 | `qbt_delete_torrent`: anything else but 40 hexadecimal characters is refused, such as the long hash of a version 2 torrent; capital letters are fine | `tools/requests.spec.ts`: "qbt_delete_torrent refuses a hash that is too short before any request", `tools/requests.spec.ts`: "qbt_delete_torrent refuses a hash with something after it before any request", `tools/requests.spec.ts`: "qbt_delete_torrent refuses a letter that is not hexadecimal before any request", `tools/requests.spec.ts`: "qbt_delete_torrent refuses the long hash of a version 2 torrent before any request", `tools/requests.spec.ts`: "qbt_delete_torrent takes a hash in capital letters" |
+| TC-83 | `qbt_list_torrents`: `paused` and `stopped` become the word that the version knows; other words don't ask for the version, and the old word `error` becomes `errored` | `tools/requests.spec.ts`: "qbt_list_torrents asks v", `tools/requests.spec.ts`: "qbt_list_torrents asks for ", `tools/all-tools.spec.ts`: "valid arguments qbt_list_torrents {"filter":"paused"}" |
+| TC-84 | `qbt_list_torrents`: `paused`, when the answer to the question for the version is none | `tools/requests.spec.ts`: "qbt_list_torrents gives no list when the version is" |
 
 **Run**
 
 | TC | Subject | Steps | Expected |
 | --- | --- | --- | --- |
-| TC-74 | `qbt_list_torrents`: `filter` | Each word that its description names | Asks for this filter |
+| TC-74 | `qbt_list_torrents`: `filter` | Each word that its description names, with version 4 and with version 5 | Asks for this filter; for `paused` and `stopped` with the word of the version: `paused` for 4, `stopped` for 5 |
 | TC-75 | `qbt_list_torrents`: a `filter` that doesn't exist | `stoped` | Refused, or passed on |
 | TC-76 | `qbt_list_torrents`: a `filter` with characters that mean something in an address | `all&hashes=x` | Refused, or passed on as one value |
 | TC-80 | Empty list | `qbt_list_torrents` | The empty list, no error |

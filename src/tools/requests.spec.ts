@@ -2,7 +2,7 @@ import {readFile} from 'node:fs/promises';
 
 import {describe, expect, it, vi} from 'vitest';
 
-import {fakeFetch} from '../testing/fetch.js';
+import {fakeFetch, status} from '../testing/fetch.js';
 import {runner} from '../testing/tools.js';
 import {qbtTools} from './qbittorrent.js';
 import {radarrTools} from './radarr.js';
@@ -63,6 +63,37 @@ describe('requests', () => {
         vi.mocked(readFile).mockResolvedValueOnce('none');
         await expect(run('qbt_sync_vpn_port')).rejects.toThrow('Invalid port');
         expect(calls).toEqual([]);
+    });
+});
+
+describe('qbt_list_torrents', () => {
+    const list = 'GET /api/v2/torrents/info';
+    const version = 'GET /api/v2/app/version';
+
+    it.each([
+        ['v4.6.7', 'paused', 'paused'],
+        ['v4.6.7', 'stopped', 'paused'],
+        ['v5.0.0', 'paused', 'stopped'],
+        ['v5.0.0', 'stopped', 'stopped'],
+        ['v10.0.0', 'paused', 'stopped']
+    ])('asks %s for %s torrents with its own word', async (answer, filter, word) => {
+        const calls = fakeFetch({[version]: status(200, answer), [list]: []});
+        await expect(run('qbt_list_torrents', {filter})).resolves.toEqual([]);
+        expect(calls.map((c) => c.path)).toEqual(['/api/v2/app/version', `/api/v2/torrents/info?filter=${word}`]);
+    });
+
+    it.each([['seeding', 'seeding'], ['errored', 'errored'], ['error', 'errored']])('asks for %s torrents as %s without asking for the version', async (filter, word) => {
+        const calls = fakeFetch({[list]: []});
+        await run('qbt_list_torrents', {filter});
+        expect(calls.map((c) => c.path)).toEqual([`/api/v2/torrents/info?filter=${word}`]);
+    });
+
+    it.each(['<!DOCTYPE html><title>Sign in 5.0</title>', ''])('gives no list when the version is %j', async (answer) => {
+        const calls = fakeFetch({[version]: status(200, answer), [list]: []});
+        await expect(run('qbt_list_torrents', {filter: 'paused'})).rejects.toThrow(new Error(
+            'qBittorrent\'s answer isn\'t a version as expected: check its address, '
+            + 'and whether something in front of it answers instead, such as a login page'));
+        expect(calls).toHaveLength(1);
     });
 });
 

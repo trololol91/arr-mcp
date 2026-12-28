@@ -375,12 +375,16 @@ const cases: Record<string, (c: Checks) => Promise<string | undefined>> = {
 
     'TC-74': async (c) => {
         const path = 'GET /qbt/api/v2/torrents/info';
-        const words = ['all', 'downloading', 'seeding', 'completed', 'paused', 'stalled', 'error'];
-        for (const filter of words) {
-            const sent = await good(c, {[path]: []}, 'qbt_list_torrents', {filter}, path);
-            c.equal(filter, sent?.query, {filter});
+        const words = ['all', 'downloading', 'seeding', 'completed', 'paused', 'stopped', 'stalled', 'errored'];
+        for (const [version, waiting] of [['v4.6.7', 'paused'], ['v5.1.0', 'stopped']] as const) {
+            const routes = {[path]: [], 'GET /qbt/api/v2/app/version': new Answer(200, version, 'text/plain')};
+            for (const filter of words) {
+                const sent = await good(c, routes, 'qbt_list_torrents', {filter}, path);
+                const wanted = ['paused', 'stopped'].includes(filter) ? waiting : filter;
+                c.equal(`${filter} for ${version}`, sent?.query, {filter: wanted});
+            }
         }
-        return `${words.length} words`;
+        return `${words.length} words, 2 versions`;
     },
     'TC-75': async (c) => refusedOrPassedOn(c, {'GET /qbt/api/v2/torrents/info': []},
         'qbt_list_torrents', {filter: 'stoped'}, 'stoped', (r) => r.query.filter),
