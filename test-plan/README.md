@@ -10,14 +10,13 @@ report is what one run found.
 | --- | --- | --- |
 | [tools](tools/plan.md) | Every tool and every input | `test-plan/run.sh tools` |
 | [pages](pages/plan.md) | Every button, field and link of the pages, and the sign-in page | `test-plan/run.sh pages` |
-| [real services](real-services/plan.md) | What stand-ins can't show | By hand, by the owner, before a release |
 
-Each area has a `plan.md`. Tools and pages also have a `report-YYYY-MM-DD.md` for each run that is worth keeping.
+Each area has a `plan.md`, and a `report-YYYY-MM-DD.md` for each run that is worth keeping.
 
 ## Rules
 
-- Except for the real services: only a server on this computer, with the stand-ins and made-up secrets. Never a deployed
-  server or a real service: some tools delete files. The scripts refuse an address that isn't loopback.
+- Only a server on this computer, with the stand-ins and made-up secrets. Never a deployed server or a real service: some
+  tools delete files. The scripts refuse an address that isn't loopback.
 - This repository is public. Plans, reports and screenshots hold made-up data only: no real host names, addresses,
   paths, account names or titles from anyone's library. No token goes in a file here.
 - A test case has a number, one subject, steps and an expected result. A number is never used again for something else.
