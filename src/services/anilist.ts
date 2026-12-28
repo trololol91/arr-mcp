@@ -1,4 +1,4 @@
-import {fetchFrom} from './fetch.js';
+import {fetchFrom, parseJson} from './fetch.js';
 
 // ANILIST_URL is only for the end-to-end tests, which use a stand-in.
 const baseUrl = (): string => process.env.ANILIST_URL ?? 'https://graphql.anilist.co';
@@ -16,7 +16,10 @@ export const anilistQuery = async (
         const text = await res.text();
         throw new Error(`AniList API error ${res.status}: ${text}`);
     }
-    const json = await res.json() as {data: unknown; errors?: {message: string}[]};
+    const json = parseJson('AniList', await res.text()) as {
+        data: unknown;
+        errors?: {message: string}[];
+    };
     if (json.errors?.length) throw new Error(json.errors.map((e) => e.message).join('; '));
     return json.data;
 };

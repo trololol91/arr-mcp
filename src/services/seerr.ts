@@ -1,4 +1,4 @@
-import {fetchFrom} from './fetch.js';
+import {fetchFrom, parseJson} from './fetch.js';
 
 const baseUrl = (): string => process.env.SEERR_URL ?? 'http://seerr:5055';
 const apiKey = (): string => {
@@ -32,7 +32,8 @@ const serrFetch = async (method: string, path: string, body?: unknown): Promise<
         throw new SeerrError(`Seerr ${method} ${path} → ${res.status}: ${text}`, res.status);
     }
     const text = await res.text();
-    return text ? JSON.parse(text) : null;
+    // Only a change may be answered with nothing.
+    return text === '' && method !== 'GET' ? null : parseJson('Seerr', text);
 };
 
 export const serrGet = (path: string): Promise<unknown> => serrFetch('GET', path);

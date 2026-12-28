@@ -33,3 +33,16 @@ export const fetchFrom = async (
         throw new Error(explain(service, codeOf(err)), {cause: err});
     }
 };
+
+/**
+ * The JSON in the text of an answer, or an error that names the service. JSON.parse's own message
+ * quotes the text, which can be the login page of a proxy. An empty text is an error, too.
+ */
+export const parseJson = (service: string, text: string): unknown => {
+    try {
+        return JSON.parse(text);
+    } catch {
+        throw new Error(`${service}'s answer isn't JSON as expected: check its address, `
+            + 'and whether something in front of it answers instead, such as a login page');
+    }
+};

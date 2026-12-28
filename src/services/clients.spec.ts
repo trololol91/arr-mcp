@@ -40,29 +40,55 @@ describe('API clients', () => {
         expect(calls.map((c) => c.body)).toEqual([{name: 'a'}, undefined, {ids: [1]}, {id: 1}, {}]);
     });
 
-    it('qBittorrent answers can be JSON, text or empty', async () => {
+    it('qBittorrent answers a change with JSON, text or nothing', async () => {
         const calls = fakeFetch({
-            'GET /json': [1],
-            'GET /text': status(200, 'Ok.'),
-            'GET /empty': null,
+            'POST /json': [1],
+            'POST /text': status(200, 'Ok.'),
+            'POST /empty': null,
             'POST /form': status(403, 'Forbidden')
         });
-        await expect(qbtGet('/json')).resolves.toEqual([1]);
-        await expect(qbtGet('/text')).resolves.toBe('Ok.');
-        await expect(qbtGet('/empty')).resolves.toBeNull();
+        const none = new URLSearchParams();
+        await expect(qbtPost('/json', none)).resolves.toEqual([1]);
+        await expect(qbtPost('/text', none)).resolves.toBe('Ok.');
+        await expect(qbtPost('/empty', none)).resolves.toBeNull();
         await expect(qbtPost('/form', new URLSearchParams({a: 'b c'})))
             .rejects.toThrow('qBittorrent POST /form → 403: Forbidden');
         expect(calls[3]?.body).toBe('a=b+c');
     });
 
-    it.each([
+    const reads: [string, () => Promise<unknown>][] = [
         ['Sonarr', () => sonarrGet('/x')],
         ['Radarr', () => radarrGet('/x')],
         ['Seerr', () => serrGet('/x')],
         ['qBittorrent', () => qbtGet('/x')],
         ['TMDB', () => tmdbGet('/x')],
         ['AniList', () => anilistQuery('{x}')]
-    ])('names %s when it can\'t be reached, without its address or key', async (name, get) => {
+    ];
+    const webPage = '<!DOCTYPE html><title>Sign in</title>';
+    // The whole message, so nothing of the page, the address or the key is in it.
+    const notJson = (name: string): Error => new Error(`${name}'s answer isn't JSON as expected: `
+        + 'check its address, and whether something in front of it answers instead, such as a login page');
+
+    it.each(reads)('names %s when it answers a question with a web page', async (name, get) => {
+        vi.stubGlobal('fetch', () => Promise.resolve(status(200, webPage)));
+        await expect(get()).rejects.toThrow(notJson(name));
+    });
+
+    it.each(reads)('names %s when it answers a question with nothing', async (name, get) => {
+        vi.stubGlobal('fetch', () => Promise.resolve(status(200, '')));
+        await expect(get()).rejects.toThrow(notJson(name));
+    });
+
+    it.each([
+        ['Sonarr', () => sonarrPost('/x', {})],
+        ['Radarr', () => radarrPut('/x', {})],
+        ['Seerr', () => serrPost('/x', {})]
+    ])('names %s when it answers a change with a web page', async (name, change) => {
+        vi.stubGlobal('fetch', () => Promise.resolve(status(200, webPage)));
+        await expect(change()).rejects.toThrow(notJson(name));
+    });
+
+    it.each(reads)('names %s when it can\'t be reached, without its address or key', async (name, get) => {
         // fetch can quote both: an address that it can't parse, a key that no header can hold.
         vi.stubGlobal('fetch', (url: string, init?: RequestInit) =>
             Promise.reject(new TypeError(`failed: ${url} ${JSON.stringify(init?.headers)}`)));

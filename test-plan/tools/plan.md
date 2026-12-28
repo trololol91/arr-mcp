@@ -98,7 +98,9 @@ to all of them on top of the ones listed.
 | TC-05 | A service answers with an error, for every tool | `tools/all-tools.spec.ts`: " reports an error status" |
 | TC-06 | A service answers the first question, but the change fails | `tools/all-tools.spec.ts`: " reports a change that fails" |
 | TC-07 | A service is down, for every tool | `tools/all-tools.spec.ts`: " reports that it is down" |
-| TC-08 | A service answers a change without a text | `services/clients.spec.ts`: "API clients sends bodies as JSON and accepts an empty answer", `services/clients.spec.ts`: "API clients qBittorrent answers can be JSON, text or empty" |
+| TC-08 | A service answers a change without a text | `services/clients.spec.ts`: "API clients sends bodies as JSON and accepts an empty answer", `services/clients.spec.ts`: "API clients qBittorrent answers a change with JSON, text or nothing" |
+| TC-170 | A service answers a question with nothing | `services/clients.spec.ts`: " when it answers a question with nothing" |
+| TC-171 | Sonarr, Radarr or Seerr answers a change with a web page. qBittorrent may answer one with a text | `services/clients.spec.ts`: " when it answers a change with a web page" |
 
 ## Sonarr
 

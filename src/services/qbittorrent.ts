@@ -1,4 +1,4 @@
-import {fetchFrom} from './fetch.js';
+import {fetchFrom, parseJson} from './fetch.js';
 
 const baseUrl = (): string => process.env.QBT_URL ?? 'http://gluetun:9081';
 
@@ -14,6 +14,8 @@ const qbtFetch = async (method: string, path: string, body?: URLSearchParams): P
         throw new Error(`qBittorrent ${method} ${path} → ${res.status}: ${text}`);
     }
     const text = await res.text();
+    if (method === 'GET') return parseJson('qBittorrent', text);
+    // A change is answered with a plain text or nothing.
     try {
         return text ? JSON.parse(text) : null;
     } catch {
