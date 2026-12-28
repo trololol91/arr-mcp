@@ -6,6 +6,8 @@ renames that heading to the version and starts a new one. Put what someone must 
 
 ## Unreleased
 
+## 0.4.0
+
 ### Upgrade notes
 
 `qbt_delete_torrent` takes the hash of one torrent, which has 40 hexadecimal characters, and refuses everything else (#79).
@@ -37,7 +39,7 @@ call for each torrent.
 - With qBittorrent 5, `qbt_add_torrent` with `paused` adds a torrent without starting it, and `qbt_list_torrents` with the
   filter `paused` gives only the torrents that wait. Version 5 calls this "stopped" and ignores the old word, so before, the
   torrent started and the list had every torrent. The filter also takes `stopped`; both words work with version 4 and 5.
-  This follows the source of qBittorrent and wasn't tried with a running one (#81).
+  Tried with qBittorrent 4.6.7 and 5.3.1 (#81).
 - The filter of `qbt_list_torrents` for torrents with an error is now called `errored`, as in qBittorrent, and `error` works,
   too. Before, `error` went to qBittorrent, which doesn't know that word and gives every torrent. This wasn't tried with a
   running one, either (#81).
