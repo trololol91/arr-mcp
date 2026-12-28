@@ -26,6 +26,7 @@ test('every page opens in the chat app\'s theme, not in the device\'s', async ({
             ['dark', 'light', 'rgb(26, 26, 26)'], ['light', 'dark', 'rgb(255, 255, 255)']
         ] as const) {
             const page = await context.newPage();
+            page.on('pageerror', (error) => { throw error; });   // the one above is for another page
             await page.emulateMedia({colorScheme: device});
             const {ui} = await openUi(page, client, name, args, chat);
             await expect(ui.getByRole('button', {name: first}).first()).toBeAttached();
