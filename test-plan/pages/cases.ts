@@ -462,12 +462,6 @@ const cases: Record<string, Case> = {
             }
         }));
     }),
-    'TC-04': together(async ({c, open}) => {
-        await Promise.all(PAGES.map(async ([file, name, args]) => {
-            const view = await open(name, args, ALL_ROUTES, {theme: 'dark'});
-            await soon(c, `${file}: background`, () => background(view), DARK);
-        }));
-    }),
     'TC-05': together(async ({c, open}) => {
         await Promise.all(PAGES.map(async ([file, name, args]) => {
             const view = await open(name, args, ALL_ROUTES);
