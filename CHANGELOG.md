@@ -6,6 +6,8 @@ renames that heading to the version and starts a new one. Put what someone must 
 
 ## Unreleased
 
+## 0.4.0
+
 ### Upgrade notes
 
 `qbt_delete_torrent` takes the hash of one torrent, which has 40 hexadecimal characters, and refuses everything else (#79).
