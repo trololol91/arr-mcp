@@ -64,7 +64,7 @@ describe('API clients', () => {
         ['TMDB', () => tmdbGet('/x')],
         ['AniList', () => anilistQuery('{x}')]
     ];
-    const webPage = '<!DOCTYPE html><title>Sign in</title>';
+    const webPage = '\n<!DOCTYPE html><title>Sign in</title>';
     // The whole message, so nothing of the page, the address or the key is in it.
     const notJson = (name: string): Error => new Error(`${name}'s answer isn't JSON as expected: `
         + 'check its address, and whether something in front of it answers instead, such as a login page');
@@ -82,7 +82,8 @@ describe('API clients', () => {
     it.each([
         ['Sonarr', () => sonarrPost('/x', {})],
         ['Radarr', () => radarrPut('/x', {})],
-        ['Seerr', () => serrPost('/x', {})]
+        ['Seerr', () => serrPost('/x', {})],
+        ['qBittorrent', () => qbtPost('/x', new URLSearchParams())]
     ])('names %s when it answers a change with a web page', async (name, change) => {
         vi.stubGlobal('fetch', () => Promise.resolve(status(200, webPage)));
         await expect(change()).rejects.toThrow(notJson(name));

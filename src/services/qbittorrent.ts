@@ -14,8 +14,8 @@ const qbtFetch = async (method: string, path: string, body?: URLSearchParams): P
         throw new Error(`qBittorrent ${method} ${path} → ${res.status}: ${text}`);
     }
     const text = await res.text();
-    if (method === 'GET') return parseJson('qBittorrent', text);
-    // A change is answered with a plain text or nothing.
+    // A change is answered with a plain text or nothing, but never with a web page.
+    if (method === 'GET' || text.trimStart().startsWith('<')) return parseJson('qBittorrent', text);
     try {
         return text ? JSON.parse(text) : null;
     } catch {
