@@ -1,4 +1,4 @@
-import {fetchFrom} from './fetch.js';
+import {fetchFrom, parseJson} from './fetch.js';
 
 const baseUrl = (): string => process.env.RADARR_URL ?? 'http://radarr:7878';
 const apiKey = (): string => {
@@ -22,7 +22,8 @@ const radarrFetch = async (method: string, path: string, body?: unknown): Promis
         throw new Error(`Radarr ${method} ${path} → ${res.status}: ${text}`);
     }
     const text = await res.text();
-    return text ? JSON.parse(text) : null;
+    // Only a change may be answered with nothing.
+    return text === '' && method !== 'GET' ? null : parseJson('Radarr', text);
 };
 
 export const radarrGet = (path: string): Promise<unknown> => radarrFetch('GET', path);

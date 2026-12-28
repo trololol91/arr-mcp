@@ -31,6 +31,9 @@ call for each torrent.
 - `qbt_delete_torrent` deletes one torrent per call and refuses everything but one torrent hash. Before, the hash `all`
   deleted every torrent, with `deleteFiles` also their files, and several hashes with `|` between them worked, too
   (#79).
+- When a service answers with something that isn't JSON, such as the login page of a proxy in front of it, the error names
+  the service. Before, it was only "Unexpected token", and the qBittorrent tools gave no error: `qbt_list_torrents` gave
+  the page as the list of torrents. An answer with nothing in it is now an error too, when a tool only reads (#80).
 
 ## 0.3.0
 

@@ -1,4 +1,4 @@
-import {fetchFrom} from './fetch.js';
+import {fetchFrom, parseJson} from './fetch.js';
 
 const baseUrl = (): string => process.env.SONARR_URL ?? 'http://sonarr:8989';
 const apiKey = (): string => {
@@ -22,7 +22,8 @@ const sonarrFetch = async (method: string, path: string, body?: unknown): Promis
         throw new Error(`Sonarr ${method} ${path} → ${res.status}: ${text}`);
     }
     const text = await res.text();
-    return text ? JSON.parse(text) : null;
+    // Only a change may be answered with nothing.
+    return text === '' && method !== 'GET' ? null : parseJson('Sonarr', text);
 };
 
 export const sonarrGet = (path: string): Promise<unknown> => sonarrFetch('GET', path);

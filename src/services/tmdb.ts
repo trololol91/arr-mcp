@@ -1,4 +1,4 @@
-import {fetchFrom} from './fetch.js';
+import {fetchFrom, parseJson} from './fetch.js';
 
 // TMDB_URL is only for the end-to-end tests, which use a stand-in.
 const baseUrl = (): string => process.env.TMDB_URL ?? 'https://api.themoviedb.org/3';
@@ -23,7 +23,7 @@ export const tmdbGet = async (
         const text = await res.text();
         throw new Error(`TMDB GET ${path} → ${res.status}: ${text}`);
     }
-    return res.json();
+    return parseJson('TMDB', await res.text());
 };
 
 interface Genre {id: number; name: string}
