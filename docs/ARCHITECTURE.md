@@ -137,7 +137,9 @@ rules. In short:
 An app ends its own connection at `POST /revoke`, with either token. The owner uses `connections.js`, which asks the running
 server through a socket in `<temporary folder>/arr-mcp-<port>/`. Only the server's user can open that folder, so the socket
 isn't reachable from the network, and only the server writes the file. If the socket can't be made, the server logs that and
-runs without the command.
+runs without the command. The folder has the port in its name but not `MCP_HOST`: of two servers with the same port on
+different addresses, the one that started last takes the socket, and the command no longer reaches the other. Give each
+server its own port.
 
 There are no sessions. Every request to `/mcp` gets its own MCP server object and transport, which are thrown away after the
 answer. So an answer can only go to the request that asked for it, however many apps work at the same moment, and a restart
