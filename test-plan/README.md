@@ -41,8 +41,6 @@ goes through the plan. At the end it stops what it started and removes the data.
 pages less than two.
 
 - It needs the ports 3000 (the app), 4000 and 4001 (the stand-ins), and stops when one is in use.
-- The app listens on all network interfaces, so for these seconds others on your network can reach it, too. They can't
-  do anything without the token.
 - The stand-in on port 4001 gives the answers that a test case needs, such as an empty list. The rest goes on to
   `e2e/fakes.ts`, the stand-ins of the end-to-end tests.
 - For the pages it also runs the end-to-end tests without their image. "No button needs scrolling sideways" depends on

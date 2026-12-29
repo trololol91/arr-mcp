@@ -10,6 +10,8 @@ renames that heading to the version and starts a new one. Put what someone must 
 
 - The pages open in the chat app's theme. Before, they opened in the one of the device, and followed the chat app only
   when it changed its theme later. When the chat app gives no theme, they still have the device's (#86).
+- The new optional setting `MCP_HOST` gives the IP address that the server listens on, such as `127.0.0.1` when only this
+  computer may connect. Without it, the server listens on all network interfaces, as before (#83).
 
 ## 0.4.0
 

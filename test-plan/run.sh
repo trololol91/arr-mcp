@@ -7,8 +7,7 @@
 #
 # It needs `npm ci` and the free ports 3000, 4000 and 4001, and for the pages Playwright's Chromium
 # (`npx playwright install chromium-headless-shell`, or E2E_BROWSER=<path> for another one). The app
-# listens on all network interfaces while it runs, like in `scripts/e2e.sh --no-docker`. The results
-# are in test-results/<area>/.
+# listens on 127.0.0.1 only (MCP_HOST in e2e/app-settings). The results are in test-results/<area>/.
 set -eu
 cd "$(dirname "$0")/.."
 

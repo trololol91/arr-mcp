@@ -1,5 +1,7 @@
 # The app's settings in the end-to-end tests, with and without Docker: every service is a stand-in
 # from fakes.ts. A service that is missing here could reach the real one.
+# Only this computer reaches the app. With Docker, the tests share the app's network.
+MCP_HOST=127.0.0.1
 ISSUER_URL=http://127.0.0.1:3000
 SONARR_URL=http://127.0.0.1:4000/sonarr
 SONARR_API_KEY=sonarr-key
