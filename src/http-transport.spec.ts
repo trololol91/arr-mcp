@@ -450,6 +450,35 @@ describe('start', () => {
         await new Promise((resolve) => server.close(resolve));
     });
 
+    it('listens on all interfaces without MCP_HOST', async () => {
+        vi.stubEnv('MCP_HOST', undefined);
+        const server = await start('0');
+        // The second one is what Node takes on a computer without IPv6.
+        expect(['::', '0.0.0.0']).toContain((server.address() as AddressInfo).address);
+        await new Promise((resolve) => server.close(resolve));
+    });
+
+    it('listens only on the address in MCP_HOST, and logs it', async () => {
+        vi.stubEnv('MCP_HOST', '127.0.0.1');
+        const server = await start('0');
+        expect((server.address() as AddressInfo).address).toBe('127.0.0.1');
+        expect(vi.mocked(console.error).mock.calls.join('\n')).toContain('listening on 127.0.0.1, port 0');
+        await new Promise((resolve) => server.close(resolve));
+    });
+
+    it.each([
+        ['', 'MCP_HOST must be an IP address, such as 127.0.0.1, not ""'],
+        ['localhost', 'MCP_HOST must be an IP address, such as 127.0.0.1, not "localhost"'],
+        ['127.0.0.1:3000', 'MCP_HOST must be an IP address, such as 127.0.0.1, not "127.0.0.1:3000"'],
+        // Reserved for documents, so no computer has it.
+        ['192.0.2.1', 'Can\'t listen on MCP_HOST 192.0.2.1, port 0: listen EADDRNOTAVAIL']
+    ])('stops when MCP_HOST is %j, and leaves the folder alone', async (host, message) => {
+        vi.stubEnv('MCP_HOST', host);
+        const folder = join(dir, 'new');
+        await expect(start('0', folder)).rejects.toThrow(message);
+        expect(existsSync(folder)).toBe(false);
+    });
+
     it('lets the command reach it, and runs on when that can\'t work', async () => {
         const run = async (): Promise<number> => await runCommand(['list'], () => undefined, () => undefined);
         const server = await start('0');

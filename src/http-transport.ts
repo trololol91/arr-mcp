@@ -1,5 +1,6 @@
 import {createServer} from 'node:http';
 import type {Server} from 'node:http';
+import {isIP} from 'node:net';
 
 import express from 'express';
 import type {ErrorRequestHandler, Express} from 'express';
@@ -121,13 +122,27 @@ export const createApp = (issuerUrl: URL, apps: AppStore): Express => {
     return app;
 };
 
+/** Unset means all interfaces, which the container needs. An empty value is refused. */
+const listenAddress = (): string | undefined => {
+    const host = process.env.MCP_HOST;
+    if (host !== undefined && isIP(host) === 0) {
+        throw new Error('MCP_HOST must be an IP address, such as 127.0.0.1, not '
+            + JSON.stringify(host));
+    }
+    return host;
+};
+
 export const startHttpServer = async (): Promise<Server> => {
+    const host = listenAddress();
     const port = parseInt(process.env.MCP_PORT ?? '3000', 10);
     const issuerUrl = new URL(process.env.ISSUER_URL ?? `http://localhost:${port}`);
     const server = createServer();
 
     await new Promise<void>((resolve, reject) => {
-        server.once('error', reject).listen(port, resolve);
+        server.once('error', (err) => {
+            reject(host === undefined ? err
+                : new Error(`Can't listen on MCP_HOST ${host}, port ${port}: ${err.message}`));
+        }).listen({port, host}, resolve);
     });
     // Only now: opening the file takes it over, so a second start that finds the port in use must
     // not get this far. No request is read before this has finished.
@@ -150,6 +165,7 @@ export const startHttpServer = async (): Promise<Server> => {
         console.error('[arr-mcp] The command to list and disconnect apps doesn\'t work, the rest does:',
             err instanceof Error ? err.message : err);
     }
-    console.error(`[arr-mcp] HTTP transport listening on port ${port}`);
+    const where = host === undefined ? '' : `${host}, `;
+    console.error(`[arr-mcp] HTTP transport listening on ${where}port ${port}`);
     return server;
 };

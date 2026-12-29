@@ -131,7 +131,7 @@ rules. In short:
   throw away valid tokens because of those.
 - The server that started last owns the file. Another one on the same file answers everything with 503, also `/health`, and
   so does a server whose file is missing or unreadable. The server opens the file only after it has its port, so a second
-  start on the same port changes nothing.
+  start on the same address and port changes nothing.
 - Ending a connection blocks the app at once, even when that can't be saved. The server then tries again every 10 seconds.
 
 An app ends its own connection at `POST /revoke`, with either token. The owner uses `connections.js`, which asks the running

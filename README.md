@@ -147,6 +147,7 @@ See `docker-compose.example.yml` for an annotated example.
 | `QBT_URL` | `http://gluetun:9081` | qBittorrent WebUI. The server doesn't sign in: allow its address in qBittorrent |
 | `TMDB_API_KEY` | required | themoviedb.org → Settings → API |
 | `MCP_PORT` | `3000` | |
+| `MCP_HOST` | all network interfaces | IP address to listen on. `127.0.0.1`: only this computer can connect, for example a proxy on it. Leave it out in a container |
 | `DATA_DIR` | `./data`, in the image `/data` | Folder for the connected apps. Keep it on a volume, one per server |
 
 The server expects one reverse proxy (or tunnel) in front of it.
@@ -165,9 +166,6 @@ scripts/ci.sh        # everything the `checks` job runs
 scripts/e2e.sh       # the `e2e` job: real image, stand-ins for all services, a browser (needs Docker)
 scripts/e2e.sh --no-docker   # the same tests without the image, for a machine without Docker
 ```
-
-Without Docker, the test server listens on port 3000 of all network interfaces for the seconds that the tests take. It has
-a random token and made-up data.
 
 [test-plan/](test-plan/README.md) lists every tool and input and every control of the pages with their test cases, and
 has the reports of the runs.
