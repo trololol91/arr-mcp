@@ -174,15 +174,13 @@ Changes arrive as pull requests. Both jobs must pass and the owner must approve.
 
 ## Releases
 
-1. Go through the [plan for the real services](test-plan/real-services/plan.md) with an image built from `main`: the
-   automatic tests use stand-ins and made-up data. Note the tested commit in the release pull request. If anything but the version and `CHANGELOG.md` changes after it, repeat the checks that it affects.
-2. A pull request sets the version in `package.json` and `package-lock.json` (`npm version X.Y.Z --no-git-tag-version`)
+1. A pull request sets the version in `package.json` and `package-lock.json` (`npm version X.Y.Z --no-git-tag-version`)
    and renames "Unreleased" in `CHANGELOG.md` to that version. `scripts/release.sh check vX.Y.Z` checks both.
-3. After it is merged, the tag `vX.Y.Z` is pushed on that commit of `main`. The release workflow tests the commit again.
-4. The `publish` job waits until the owner approves it on GitHub. Only then are the image
+2. After it is merged, the tag `vX.Y.Z` is pushed on that commit of `main`. The release workflow tests the commit again.
+3. The `publish` job waits until the owner approves it on GitHub. Only then are the image
    (`ghcr.io/trololol91/arr-mcp`, tags `X.Y.Z`, `X.Y` and `latest`) and the GitHub release published.
 
-Step 4 depends on repository settings: an environment named `release` with the owner as required reviewer, limited to
+Step 3 depends on repository settings: an environment named `release` with the owner as required reviewer, limited to
 tags `v*`, without a bypass for administrators.
 
 ## Security

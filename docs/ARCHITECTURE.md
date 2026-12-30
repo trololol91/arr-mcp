@@ -64,7 +64,6 @@ test-plan/              Test cases for every tool, input and control of the page
   harness.ts            The scriptable stand-in, and what reads a plan and writes the results
   tools/                plan.md, and cases.ts for the test cases that no automated test covers
   pages/                The same for the pages, in a browser at phone and desktop width
-  real-services/        plan.md only: what the owner checks by hand before a release
 scripts/
   build-ui.ts           Bundles all 4 UI apps to single-file HTML (Vite)
   ci.sh                 The `checks` job: types, lint, unit tests, build, leak check
